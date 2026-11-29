@@ -14,7 +14,7 @@
   "devDependencies": {
     "@capacitor/cli": "^6.2.4",
     "@capacitor/core": "^6.2.4",
-    "@capacitor/android": "^6.1.0",
+    "@capacitor/android": "^8.6.3",
     "@capacitor/ios": "^6.2.4"
   }
 }
