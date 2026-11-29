@@ -33,6 +33,9 @@ jobs:
       - name: 抓取教材目录（ChinaTextbook）
         run: npm run sync:textbooks
         continue-on-error: true
+      - name: 按学段拆分教材目录（教材中心按需加载）
+        run: npm run split:catalog
+        continue-on-error: true
       - name: 构建静态站
         run: npm run build:web
       - uses: actions/upload-artifact@v7
@@ -53,6 +56,17 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      # Rust 编译缓存：Tauri 编译耗时很长，缓存 target/ 可显著缩短 CI
+      - name: 缓存 Rust 构建
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-${{ runner.os }}-
       - uses: actions/download-artifact@v8
         with:
           name: web-out
@@ -89,6 +103,17 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      # Rust 编译缓存（Tauri 编译慢，缓存可省十余分钟）
+      - name: 缓存 Rust 构建
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-${{ runner.os }}-
       - name: Linux 依赖（WebKitGTK / AppIndicator）
         run: |
           sudo apt-get update
@@ -134,6 +159,17 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v4
+      # Gradle 依赖缓存：避免每次 CI 都重新下载 Android SDK 组件与 Gradle 发行版
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            apps/native-android/.gradle
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/native-android/**/*.gradle*', 'apps/native-android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: npm ci --ignore-scripts
       # build:native:data 内部会先跑 build:data（output/ → apps/web/public/data），
       # 再把 148 本教材合并成 app/src/main/assets/data —— 两个目录都被 gitignore，

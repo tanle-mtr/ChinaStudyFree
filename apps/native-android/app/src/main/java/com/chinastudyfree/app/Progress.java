@@ -28,8 +28,12 @@ import java.util.Set;
  */
 public class Progress {
     private static final String TAG = "CSF-Progress";
-    private static final String PREFS = "csf-native-v3";
-    private static final String KEY = "state";
+    /** 偏好存储名与主键（公开给 StorageManager 统计占用用） */
+    public static final String PREFS_NAME = "csf-native-v3";
+    public static final String PREFS_KEY = "state";
+
+    private static final String PREFS = PREFS_NAME;
+    private static final String KEY = PREFS_KEY;
 
     // ===== 经济常量（与 @cstf/core/economy.ts 一致） =====
     public static final int MAX_HEARTS = 5;

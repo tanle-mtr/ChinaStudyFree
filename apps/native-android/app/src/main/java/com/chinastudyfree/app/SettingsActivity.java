@@ -1,5 +1,6 @@
 package com.chinastudyfree.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.view.Gravity;
 import android.view.View;
@@ -59,6 +60,10 @@ public class SettingsActivity extends BaseActivity {
         // 离线语音包管理
         c.addView(Ui.gap(this, 14));
         c.addView(offlineAudioCard());
+
+        // 存储与缓存
+        c.addView(Ui.gap(this, 14));
+        c.addView(storageCard());
 
         c.addView(Ui.gap(this, 10));
         TextView reset = Ui.button(this, "重置全部进度", R.color.cardinal, R.color.dangerDark, R.color.card, 15);
@@ -138,6 +143,147 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private int parallelLanes = 32;
+
+    // ───────────────────────── 存储与缓存 ─────────────────────────
+
+    /**
+     * 「存储与缓存」卡片：
+     *  - 后台线程统计各类占用（目录遍历是 IO，主线程做会卡）
+     *  - 每类可单独清理，另提供「一键清理」
+     *  - 学习进度数据明确标为不可清理，避免误操作
+     */
+    private LinearLayout storageCard() {
+        LinearLayout card = Ui.card(this, R.color.card, 14);
+        card.setBackground(Ui.roundStroke(Ui.color(this, R.color.card),
+                Ui.color(this, R.color.line), Ui.dp(this, 2), Ui.dp(this, 14)));
+
+        card.addView(Ui.tv(this, "🧹 存储与缓存", 16, R.color.ink, true));
+        card.addView(Ui.gap(this, 4));
+
+        final TextView summary = Ui.tv(this, "正在统计占用…", 13, R.color.inkLight, false);
+        card.addView(summary);
+        card.addView(Ui.gap(this, 10));
+
+        // 分类明细容器（后台统计完成后填充）
+        final LinearLayout detail = new LinearLayout(this);
+        detail.setOrientation(LinearLayout.VERTICAL);
+        card.addView(detail);
+
+        // 一键清理
+        final TextView clearAll = Ui.button(this, "一键清理全部缓存", R.color.cardinal, R.color.dangerDark, R.color.card, 15);
+        clearAll.setOnClickListener(v -> confirmClearAll(summary, clearAll));
+        card.addView(Ui.gap(this, 10));
+        card.addView(clearAll);
+
+        card.addView(Ui.gap(this, 8));
+        card.addView(Ui.tv(this, "提示：清理缓存不会影响学习进度、宝石、连胜和错题本。",
+                12, R.color.inkLight, false));
+
+        // 后台统计
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            final StorageManager.Entry[] entries = StorageManager.survey(app);
+            final long clearable;
+            long sum = 0;
+            for (StorageManager.Entry e : entries) if (e.clearable) sum += e.bytes;
+            clearable = sum;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                detail.removeAllViews();
+                for (StorageManager.Entry e : entries) detail.addView(storageRow(e, summary, clearAll));
+                summary.setText("可清理缓存共 " + StorageManager.humanSize(clearable)
+                        + (clearable > 0 ? "" : "（当前没有可清理的缓存）"));
+            });
+        }, "storage-survey").start();
+
+        return card;
+    }
+
+    /** 单个占用条目行：名称 + 体积 + 清理按钮 */
+    private LinearLayout storageRow(final StorageManager.Entry e,
+                                    final TextView summary, final TextView clearAll) {
+        LinearLayout row = Ui.rowCard(this, R.color.card, 10);
+        row.setBackground(Ui.roundStroke(Ui.color(this, R.color.swan),
+                Ui.color(this, R.color.line), Ui.dp(this, 1), Ui.dp(this, 10)));
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.setLayoutParams(Ui.lpWeight(1f));
+        left.addView(Ui.tv(this, e.label + " · " + StorageManager.humanSize(e.bytes),
+                14, R.color.ink, true));
+        left.addView(Ui.tv(this, e.note, 12, R.color.inkLight, false));
+        row.addView(left);
+
+        if (!e.clearable) {
+            TextView keep = Ui.tv(this, "保留", 13, R.color.wolf, true);
+            keep.setGravity(Gravity.CENTER);
+            keep.setMinWidth(Ui.dp(this, 52));
+            keep.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+            keep.setBackground(Ui.round(Ui.color(this, R.color.swan), Ui.dp(this, 10)));
+            row.addView(keep);
+        } else {
+            final TextView del = Ui.tv(this, "清理", 13, R.color.card, true);
+            del.setGravity(Gravity.CENTER);
+            del.setMinWidth(Ui.dp(this, 52));
+            del.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+            del.setBackground(Ui.round(Ui.color(this, R.color.cardinal), Ui.dp(this, 10)));
+            del.setOnClickListener(v -> {
+                if (isFinishing() || isDestroyed()) return;
+                del.setEnabled(false);
+                del.setAlpha(0.5f);
+                final Context app = getApplicationContext();
+                new Thread(() -> {
+                    final long freed = StorageManager.clear(app, e.key);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        Ui.toast(SettingsActivity.this, freed > 0
+                                ? "已释放 " + StorageManager.humanSize(freed)
+                                : "没有可清理的内容");
+                        rebuild();
+                    });
+                }, "storage-clear").start();
+            });
+            row.addView(del);
+        }
+        return row;
+    }
+
+    /** 一键清理确认弹窗 */
+    private void confirmClearAll(final TextView summary, final TextView clearAll) {
+        if (isFinishing() || isDestroyed()) return;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
+        card.setBackground(Ui.round(Ui.color(this, R.color.card), Ui.dp(this, 18)));
+        card.addView(centered("清理全部缓存？", 20, R.color.ink, true));
+        card.addView(Ui.gap(this, 8));
+        card.addView(centered("将删除：离线语音包、下载临时文件、AI 问答缓存与日志。\n"
+                + "学习进度、宝石、连胜、错题本不受影响。", 14, R.color.inkLight, false));
+        card.addView(Ui.gap(this, 16));
+        TextView yes = Ui.button(this, "清理", R.color.cardinal, R.color.dangerDark, R.color.card, 15);
+        yes.setOnClickListener(v -> {
+            dismissCurrent();
+            clearAll.setEnabled(false);
+            clearAll.setAlpha(0.5f);
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                final long freed = StorageManager.clearAll(app);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Ui.toast(SettingsActivity.this, freed > 0
+                            ? "已释放 " + StorageManager.humanSize(freed)
+                            : "没有可清理的缓存");
+                    rebuild();
+                });
+            }, "storage-clear-all").start();
+        });
+        card.addView(yes);
+        card.addView(Ui.gap(this, 8));
+        TextView no = Ui.ghostButton(this, "取消", R.color.wolf);
+        no.setOnClickListener(v -> dismissCurrent());
+        card.addView(no);
+        showDialog(card, true);
+    }
 
     private LinearLayout toggleRow(String label, String desc, boolean on, View.OnClickListener flip) {
         LinearLayout card = Ui.rowCard(this, R.color.card, 14);

@@ -1,0 +1,40 @@
+# CODEOWNERS —— 关键路径的代码评审责任人
+#
+# 规则说明：
+#  - 顺序有优先级：后面的规则覆盖前面的
+#  - 路径后面的空格或 # 之后开始的是「负责人」，可以写多个
+#  - 团队用 @org/team，个人用 @username
+#
+# 本仓库为个人维护项目，默认由仓库所有者 review。
+
+# 默认：所有文件由仓库所有者评审
+*                               @tanle-mtr
+
+# ── 核心领域逻辑：判定 / 经济系统 / 双端一致性（改动风险最高，必须逐行看）──
+packages/core/src/grade.ts      @tanle-mtr
+packages/core/src/league.ts     @tanle-mtr
+packages/core/src/quests.ts     @tanle-mtr
+packages/core/src/srs.ts        @tanle-mtr
+packages/core/src/economy.ts    @tanle-mtr
+packages/core/src/backup.ts     @tanle-mtr
+packages/core/spec/             @tanle-mtr
+
+# iOS 镜像实现（须与 packages/core 逐字对齐）
+upstream/apps/mobile/ChinaTextbookStudy/Domain/  @tanle-mtr
+
+# ── 安全相关 ──
+apps/server/src/                @tanle-mtr
+.github/workflows/              @tanle-mtr
+SECURITY.md                     @tanle-mtr
+
+# ── 教材数据管线（改动会影响全部 148 本教材的题目正确性）──
+apps/web/scripts/build-data.ts  @tanle-mtr
+scripts/validate-quizzes.mjs    @tanle-mtr
+scripts/sync-textbooks.mjs      @tanle-mtr
+
+# ── 安卓原生端 ──
+apps/native-android/            @tanle-mtr
+
+# ── 依赖与锁文件 ──
+package-lock.json               @tanle-mtr
+**/package.json                 @tanle-mtr

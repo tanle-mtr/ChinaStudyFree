@@ -95,7 +95,8 @@ function entryFromPath(p) {
     subject,
     grade,
     name,
-    url: blobUrl(p),
+    // 不再内联 url：它可由 path 完全推导（见 RAW_BASE + encodeURI(path)）。
+    // 内联会让 1886 条记录的体积从约 400KB 膨胀到 1.26MB，客户端按需推导即可。
     path: p,
   };
 }

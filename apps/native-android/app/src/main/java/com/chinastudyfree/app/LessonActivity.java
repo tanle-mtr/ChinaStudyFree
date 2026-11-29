@@ -2,6 +2,7 @@ package com.chinastudyfree.app;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ComponentCallbacks2;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -378,6 +379,15 @@ public class LessonActivity extends Activity {
         noHeartsDialogShown = false; // 允许 onResume 在红心仍为 0 时重新弹
         Progress.get(this).flush(); // 强制落盘合并的进度
         super.onPause();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // 内存吃紧时释放教材 JSON 缓存（可随时重新解析）
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            Data.trimCaches();
+        }
     }
 
     private void showNoHearts() {

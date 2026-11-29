@@ -15,8 +15,21 @@ interface CatalogEntry {
   subject: string;
   grade: string;
   name: string;
-  url: string;
+  /** 可选：新版 catalog 不再内联 url，改由 path 推导（见 blobUrlOf） */
+  url?: string;
   path: string;
+}
+
+/** ChinaTextbook 原站 PDF 直链（与 scripts/sync-textbooks.mjs 保持一致） */
+const RAW_BASE = "https://github.com/TapXWorld/ChinaTextbook/blob/master/";
+
+/**
+ * 从 path 推导 PDF 直链。
+ * catalog 内联 url 会让 1886 条记录从 ~400KB 膨胀到 1.26MB，推导可省 2/3 体积。
+ */
+function blobUrlOf(e: CatalogEntry): string {
+  if (e.url) return e.url;
+  return RAW_BASE + encodeURI(e.path);
 }
 
 interface Catalog {
@@ -54,9 +67,18 @@ export function TextbooksClient() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/data/textbook-catalog.json")
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: Catalog) => {
+    // 按学段懒加载：只拉当前学段的清单，切学段时再按需取。
+    // 整份 catalog 有 1886 条记录，一次性下载没必要。
+    // 若拆分文件缺失（首次构建未生成），自动回退到整份 catalog。
+    const load = (url: string) =>
+      fetch(url).then(r => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<Catalog>;
+      });
+
+    load(`/data/catalog/${activeStage}.json`)
+      .catch(() => load("/data/textbook-catalog.json"))
+      .then(data => {
         if (alive) setCatalog(data);
       })
       .catch(() => {
@@ -65,7 +87,7 @@ export function TextbooksClient() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [activeStage]);
 
   // 若 URL 带 stage 参数，跟随切换
   useEffect(() => {
@@ -273,7 +295,7 @@ export function TextbooksClient() {
                           return (
                             <li key={e.path}>
                               <a
-                                href={e.url}
+                                href={blobUrlOf(e)}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="flex items-center gap-3 px-4 py-3 hover:bg-bg-soft transition-colors"

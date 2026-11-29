@@ -47,6 +47,22 @@ public final class Data {
         return b;
     }
 
+    /**
+     * 内存压力下释放教材缓存。
+     * 解析后的 JSON 对象树内存占用约为原文的 10~20 倍，低端机在后台任务多时
+     * 可能被系统回收；主动清空可降低被 OOM Kill 的概率（数据可随时重新解析）。
+     */
+    public static synchronized void trimCaches() {
+        BOOK_CACHE.clear();
+        FLAT_CACHE.clear();
+        BOOK_META = null;
+    }
+
+    /** 当前缓存的教材本数（供设置页展示） */
+    public static synchronized int cachedBookCount() {
+        return BOOK_CACHE.size();
+    }
+
     public static JSONArray arr(JSONObject o, String key) {
         JSONArray a = (o == null) ? null : o.optJSONArray(key);
         return (a == null) ? new JSONArray() : a;

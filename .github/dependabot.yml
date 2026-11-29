@@ -1,25 +1,95 @@
 version: 2
 
 # 自动升级依赖 / Actions / Docker 基础镜像，降低"积灰"带来的安全与技术债风险。
+#
+# 优化点：
+#  - 分组（groups）：把同类的补丁/次版本合并成一个 PR，避免 PR 列表被刷屏
+#  - 主版本升级单独忽略：破坏性变更必须人工完整验证（type-check / test / build）
+#  - 定时到周一早上，避免和随时推送的零散 PR 撞车
 updates:
+  # ── npm ──────────────────────────────────────────────────────────────
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Shanghai"
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
+      - "deps:npm"
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    groups:
+      # 补丁版本：兼容性最好，可自动验证
+      npm-patch:
+        update-types:
+          - "patch"
+        patterns:
+          - "*"
+      # 次版本：有一定风险但通常可控
+      npm-minor:
+        update-types:
+          - "minor"
+        patterns:
+          - "*"
+    ignore:
+      # 主版本升级由人工单独处理（需完整 type-check / test / build 验证）
+      - dependency-name: "next"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "@capacitor/core"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "@capacitor/cli"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "@capacitor/ios"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "vitest"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "express"
+        update-types:
+          - "version-update:semver-major"
 
+  # ── GitHub Actions ───────────────────────────────────────────────────
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Shanghai"
     labels:
       - "dependencies"
+      - "deps:actions"
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    groups:
+      actions-all:
+        patterns:
+          - "*"
 
+  # ── Docker ───────────────────────────────────────────────────────────
   - package-ecosystem: "docker"
     directory: "/docker"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Shanghai"
     labels:
       - "dependencies"
+      - "deps:docker"
+    commit-message:
+      prefix: "chore(docker)"
+      include: "scope"
+    groups:
+      docker-all:
+        patterns:
+          - "*"

@@ -8,6 +8,10 @@
     "packages/*"
   ],
   "scripts": {
+    "split:catalog": "node scripts/split-catalog.mjs",
+    "clean": "node scripts/clean.mjs",
+    "clean:all": "node scripts/clean.mjs --all",
+    "clean:dry": "node scripts/clean.mjs --dry-run",
     "build:data": "npm run build:data --workspace=china-study-free",
     "build:web": "npm run build --workspace=china-study-free",
     "build:lite": "node apps/lite/build.mjs",

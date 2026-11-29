@@ -2,6 +2,7 @@ package com.chinastudyfree.app;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -63,6 +64,15 @@ public abstract class BaseActivity extends Activity {
         dismissCurrent();
         P.flush(); // 合并的延迟落盘在这里强制写盘，保证不丢进度
         super.onPause();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // 内存吃紧时释放教材 JSON 缓存（可随时重新解析，代价小、收益大）
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            Data.trimCaches();
+        }
     }
 
     // ===================== 外壳构建 =====================

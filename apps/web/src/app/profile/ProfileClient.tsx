@@ -29,6 +29,7 @@ import {
   Gem,
 } from "@/components/icons";
 import { ThemeModeToggle } from "@/components/ThemeModeToggle";
+import { StorageManagerCard } from "@/components/StorageManagerCard";
 import { playSfx } from "@/lib/sfx";
 import { haptic } from "@/lib/haptic";
 
@@ -281,6 +282,9 @@ export function ProfileClient() {
 
         {/* 💾 数据 · 存档备份（E2）：导出 / 导入，BackupEnvelope v1 双端互通 */}
         <BackupSection />
+
+        {/* 🧹 存储与缓存：清理离线缓存，释放浏览器占用（不影响学习进度） */}
+        <StorageManagerCard />
 
         {/* 🚩 已报告的问题（E2）：本地列表 + 一键导出 */}
         <div className="lg:col-span-2 mt-6 lg:mt-0">
