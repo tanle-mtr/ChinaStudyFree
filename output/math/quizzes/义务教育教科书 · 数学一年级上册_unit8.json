@@ -84,7 +84,7 @@
         "score": 5,
         "difficulty": 1,
         "knowledge_point": "9、8、7、6加几的计算",
-        "question": "在算式 $8 + \text{___} = 13$ 中，横线应填：",
+        "question": "在算式 $8 + \\underline{\\quad} = 13$ 中，横线应填：",
         "options": [
           "4",
           "5",
@@ -116,7 +116,7 @@
         "score": 5,
         "difficulty": 1,
         "knowledge_point": "5、4、3、2加几（交换法）",
-        "question": "计算 $4 + 7$ 时，我们通常想 $7 + 4 = \text{___}$。",
+        "question": "计算 $4 + 7$ 时，我们通常想 $7 + 4 = \\underline{\\quad}$。",
         "options": [
           "10",
           "11",
@@ -228,7 +228,7 @@
         "score": 5,
         "difficulty": 2,
         "knowledge_point": "9、8、7、6加几的计算",
-        "question": "括号里最大填几？ $8 + (\text{___}) < 15$",
+        "question": "括号里最大填几？ $8 + (\\underline{\\quad}) < 15$",
         "options": [
           "5",
           "6",
@@ -409,7 +409,7 @@
         "score": 5,
         "difficulty": 1,
         "knowledge_point": "凑十法的算法与应用",
-        "question": "在 $\text{___} + 9 = 15$ 中，应填什么？",
+        "question": "在 $\\underline{\\quad} + 9 = 15$ 中，应填什么？",
         "options": [
           "4",
           "5",
@@ -505,7 +505,7 @@
         "score": 5,
         "difficulty": 2,
         "knowledge_point": "9、8、7、6加几的计算",
-        "question": "算式 $7 + \text{___} > 14$，横线上最小填多少？",
+        "question": "算式 $7 + \\underline{\\quad} > 14$，横线上最小填多少？",
         "options": [
           "7",
           "8",
@@ -656,7 +656,7 @@
     {
       "point": "凑十法的算法与应用",
       "core_concept": "凑十法是将两个加数中的一个拆开，使得其中一部分与另一个加数合并后正好等于10，再用10加上剩下的部分。这种方法通过转化，把复杂的进位加法变成了简单的10加几，极大地提高了计算速度和准确率。",
-      "key_formula": "$\text{大数} + \text{小数} = \text{大数} + (\text{10的补数} + \text{剩余数}) = 10 + \text{剩余数}$",
+      "key_formula": "$\\text{大数} + \\text{小数} = \\text{大数} + (\\text{10的补数} + \\text{剩余数}) = 10 + \\text{剩余数}$",
       "common_mistakes": [
         "拆数错误：例如算 $9+5$ 时，把 $5$ 拆成了 $2$ 和 $3$，导致无法凑成 $10$。",
         "忘记最后一步：只算出了 $9+1=10$，忘记了还要加剩下的数。"

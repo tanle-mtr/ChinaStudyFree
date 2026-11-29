@@ -37,5 +37,15 @@
   },
   "dependencies": {
     "ws": "^8.23.0"
+  },
+  "overrides": {
+    "react-katex": {
+      "katex": "^0.19.1"
+    },
+    "tar": "^7.5.21",
+    "postcss": "^8.5.34",
+    "tinypool": "^2.2.0",
+    "@vitest/mocker": "^4.1.12",
+    "glob": "^14.0.6"
   }
 }

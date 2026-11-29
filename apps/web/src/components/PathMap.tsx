@@ -19,7 +19,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type MotionStyle } from "framer-motion";
 import { Lock, Star, Crown, Chest, Book, Panda, Sparkle, Trophy } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { playSfx } from "@/lib/sfx";
@@ -761,7 +761,7 @@ function PathNode({ lesson, status, stars, breatheDelay, color, onSelect }: Path
               ? "0 5px 0 0 #c89600"
               : `0 5px 0 0 ${color.shadow}`,
           ...(isCurrent
-            ? ({ "--node-glow-color": hexToRgba(color.bg, 0.35) } as CSSProperties)
+            ? ({ "--node-glow-color": hexToRgba(color.bg, 0.35) } as MotionStyle)
             : null),
         }}
       >
