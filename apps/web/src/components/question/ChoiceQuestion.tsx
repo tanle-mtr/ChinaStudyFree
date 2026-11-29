@@ -31,7 +31,8 @@ export function ChoiceQuestion({
   locked = false,
 }: QuestionRendererProps) {
   const rawCorrect = question.answer.trim();
-  let correctLetter = rawCorrect.toUpperCase().charAt(0);
+  // 不能先 charAt(0)：答案为选项内容且以字母开头（an / a apple）时首字母 A 会被误判为选项 A
+  let correctLetter = rawCorrect.toUpperCase();
   // 若 answer 不是单字母 A-D，则在 options 里反查对应字母
   if (!/^[A-D]$/.test(correctLetter) && question.options?.length) {
     const cn = normalizeOpt(rawCorrect);
@@ -40,6 +41,9 @@ export function ChoiceQuestion({
       return normalizeOpt(o) === cn || normalizeOpt(stripped) === cn;
     });
     if (idx >= 0) correctLetter = String.fromCharCode(65 + idx);
+  } else {
+    // 反查失败（answer 带前缀如 "B. 60秒"）时退回首字母
+    correctLetter = correctLetter.charAt(0);
   }
   const [ripples, setRipples] = useState<Record<string, Ripple[]>>({});
   const idRef = useRef(0);

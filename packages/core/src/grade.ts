@@ -44,9 +44,11 @@ export function gradeAnswer(question: Question, userAnswer: string): boolean {
     }
 
     case "choice": {
-      // 答案可能是 "B"、"B. 60秒" 或直接存选项内容（如 "○○○○○○"）
+      // 答案可能是 "B"、"B. 60秒" 或直接存选项内容（如 "an apple"）。
+      // 关键：不能在反查前就 charAt(0)——若答案为选项内容且以字母开头
+      // （如 "an" / "a apple"），首字母 A 会被误判成选项 A，导致必须选错。
       const u = userAnswer.trim().toUpperCase().charAt(0);
-      let c = correct.trim().toUpperCase().charAt(0);
+      let c = correct.trim().toUpperCase();
       // 若 answer 不是单个字母 A-D，则在 options 里反查下标
       if (!/^[A-D]$/.test(c) && question.options && question.options.length) {
         const cn = normalize(correct);
@@ -56,7 +58,8 @@ export function gradeAnswer(question: Question, userAnswer: string): boolean {
         });
         if (idx >= 0) c = String.fromCharCode(65 + idx);
       }
-      return u === c;
+      // 反查失败时（answer 带选项前缀如 "B. 60秒"），退回首字母比较
+      return u === c.charAt(0);
     }
 
     case "fill_blank":
