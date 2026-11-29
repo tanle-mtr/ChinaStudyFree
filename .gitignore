@@ -58,3 +58,7 @@ Thumbs.db
 
 # 根目录测试用 APK（构建产物，不进版本库）
 /*.apk
+
+# Python 缓存
+__pycache__/
+*.pyc

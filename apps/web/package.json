@@ -5,35 +5,35 @@
   "scripts": {
     "build:data": "tsx scripts/build-data.ts",
     "dev": "npm run build:data && next dev",
-    "build": "npm run build:data && next build && node scripts/fix-android-asset-paths.cjs",
+    "build": "npm run build:data && next build && node scripts/fix-android-asset-paths.cjs && node scripts/clean-rsc-payloads.mjs",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "next": "^15.5.29",
+    "@cstf/core": "*",
+    "clsx": "^2.1.1",
+    "framer-motion": "^11.18.0",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.81.0",
+    "next": "^16.4.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "@cstf/core": "*",
-    "zustand": "^5.1.0",
-    "framer-motion": "^11.18.0",
-    "lucide-react": "^1.81.0",
-    "katex": "^0.19.1",
     "react-katex": "^3.0.1",
-    "clsx": "^2.1.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^2.6.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.3",
     "@types/react-katex": "^3.0.4",
-    "typescript": "^5.7.3",
-    "tailwindcss": "^3.4.17",
-    "postcss": "^8.5.33",
     "autoprefixer": "^10.7.0",
+    "eslint": "^10.15.0",
+    "eslint-config-next": "^16.4.6",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
-    "eslint": "^9.18.0",
-    "eslint-config-next": "^15.1.6"
+    "typescript": "^5.7.3"
   }
 }

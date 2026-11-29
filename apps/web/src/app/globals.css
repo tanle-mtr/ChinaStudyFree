@@ -1,9 +1,11 @@
+/* KaTeX —— 必须放在所有规则之前（含 @tailwind 之前）：
+   @tailwind 指令会被 PostCSS 展开成上千行规则，若 @import 排在其后，
+   展开后就变成「@import 在规则之后」，Turbopack / CSS 规范都会报错。 */
+@import "katex/dist/katex.min.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* KaTeX */
-@import "katex/dist/katex.min.css";
 
 :root {
   --font-sans: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", ui-sans-serif, system-ui, sans-serif;
