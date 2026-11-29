@@ -320,9 +320,10 @@ public final class Ui {
     }
 
     /** 底部 5 导航项定义 */
-    public static final String[] NAV_IDS = {"home","review","league","shop","profile"};
-    public static final String[] NAV_ICONS = {"🏠","📚","🏆","🛒","👤"};
-    public static final String[] NAV_LABELS = {"首页","复习","联赛","商店","我"};
+    // 与 web BottomNav.tsx 完全一致：学习 / 排行榜 / 错题本 / 商店 / 我的 / 教材
+    public static final String[] NAV_IDS = {"home","league","review","shop","profile","textbooks"};
+    public static final String[] NAV_ICONS = {"🏠","🏆","🔖","💎","👤","📖"};
+    public static final String[] NAV_LABELS = {"学习","排行榜","错题本","商店","我的","教材"};
 
     /** 底部 Tab 导航栏 */
     public static LinearLayout bottomNav(Context c, String active, View.OnClickListener onTap) {

@@ -182,9 +182,10 @@ public abstract class BaseActivity extends Activity {
             Intent in = new Intent();
             switch (id) {
                 case "home": in.setClass(this, MainActivity.class); break;
-                case "review": in.setClass(this, ReviewActivity.class); break;
                 case "league": in.setClass(this, LeagueActivity.class); break;
+                case "review": in.setClass(this, ReviewActivity.class); break;
                 case "shop": in.setClass(this, ShopActivity.class); break;
+                case "textbooks": in.setClass(this, TextbooksActivity.class); break;
                 default: in.setClass(this, ProfileActivity.class); break;
             }
             in.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
