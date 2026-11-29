@@ -33,6 +33,7 @@
     <color name="dangerDark">#EA2B2B</color>
     <color name="warning">#FFC800</color>
     <color name="warningDark">#E0A800</color>
+    <color name="warningPale">#FFF6DC</color>
     <color name="gem">#1CB0F6</color>
     <color name="ink">#4B4B4B</color>
     <color name="inkLight">#777777</color>

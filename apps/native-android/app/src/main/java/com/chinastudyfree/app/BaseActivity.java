@@ -61,6 +61,7 @@ public abstract class BaseActivity extends Activity {
     protected void onPause() {
         // 必须先关弹窗再让 Activity 退到后台 / finish，否则窗口会泄漏
         dismissCurrent();
+        P.flush(); // 合并的延迟落盘在这里强制写盘，保证不丢进度
         super.onPause();
     }
 
@@ -279,7 +280,6 @@ public abstract class BaseActivity extends Activity {
 
     private void showDailyReward() {
         int reward = P.claimDailyReward();
-        P.save();
         LinearLayout card = dialogCard(this);
         card.addView(centeredText(this, "🎁 每日奖励", 22, R.color.ink, true));
         card.addView(Ui.gap(this, 8));
@@ -298,7 +298,6 @@ public abstract class BaseActivity extends Activity {
         if (!P.claimChest(cid)) return;
         Progress.ChestReward r = Progress.rollChestReward(new Random());
         P.addGems(r.gems);
-        P.save();
         LinearLayout card = dialogCard(this);
         card.addView(centeredText(this, "🎉 恭喜获得宝箱！", 20, R.color.ink, true));
         card.addView(Ui.gap(this, 8));

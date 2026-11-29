@@ -66,10 +66,9 @@ public class GradeActivity extends BaseActivity {
 
     private LinearLayout bookCard(final JSONObject b) {
         final String id = Data.s(b, "id");
-        int done = 0;
-        for (JSONObject L : Data.flatLessons(this, id)) {
-            if (P.isLessonDone(Data.s(L, "id"))) done++;
-        }
+        // 进度统计不再遍历整本教材 JSON（年级最多 16 本 = 673KB 主线程解析），
+        // 直接按 completedLessons 的 key 前缀统计。
+        int done = doneCountFor(id);
         int total = Data.i(b, "lessonsCount");
         float frac = total > 0 ? (float) done / total : 0f;
 
@@ -106,6 +105,19 @@ public class GradeActivity extends BaseActivity {
             startActivity(in);
         });
         return card;
+    }
+
+    /** 统计某本教材已完成的小课数：completedLessons 的 key 形如 <bookId>-u1-kp1 */
+    private int doneCountFor(String bookId) {
+        String prefix = bookId + "-";
+        int n = 0;
+        try {
+            java.util.Iterator<String> it = P.getCompletedLessonsObj().keys();
+            while (it.hasNext()) {
+                if (it.next().startsWith(prefix)) n++;
+            }
+        } catch (Exception ignored) {}
+        return n;
     }
 
     protected LinearLayout makeBarTrack() {

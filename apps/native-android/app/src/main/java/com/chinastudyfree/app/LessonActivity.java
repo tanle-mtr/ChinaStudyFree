@@ -57,20 +57,46 @@ public class LessonActivity extends Activity {
         if (bookId == null) bookId = "g1up";
         if (lessonId == null) lessonId = "";
 
-        lesson = Data.findLesson(this, bookId, lessonId);
-        if (lesson == null) {
-            Ui.error(this, "找不到这节小课：" + lessonId);
-            return;
-        }
-        lessonTitle = clean(Data.s(lesson, "title"));
-        questions = Data.arr(lesson, "questions");
-        total = questions.length();
-        Progress.get(this).setActiveBookId(bookId);
-        Progress.get(this).setActiveLesson(lessonId, lessonTitle);
+        loadLessonAsync();
+    }
 
+    /** 后台线程定位并解析课程：主线程解析整本教材 JSON 会造成数秒白屏 */
+    private void loadLessonAsync() {
         buildShell();
-        if (total == 0) { finishLesson(); return; }
-        renderQuestion(0);
+        showLoading();
+        new Thread(() -> {
+            final JSONObject found = Data.findLesson(this, bookId, lessonId);
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                lesson = found;
+                if (lesson == null) {
+                    Ui.error(this, "找不到这节小课：" + lessonId);
+                    return;
+                }
+                lessonTitle = clean(Data.s(lesson, "title"));
+                questions = Data.arr(lesson, "questions");
+                total = questions.length();
+                Progress.get(this).setActiveBookId(bookId);
+                Progress.get(this).setActiveLesson(lessonId, lessonTitle);
+                if (total == 0) { finishLesson(); return; }
+                renderQuestion(0);
+            });
+        }, "lesson-load").start();
+    }
+
+    /** 加载中的占位提示 */
+    private void showLoading() {
+        if (bodyContainer == null) return;
+        bodyContainer.removeAllViews();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER);
+        box.setPadding(0, Ui.dp(this, 40), 0, Ui.dp(this, 40));
+        TextView t = Ui.tv(this, "正在加载课程…", 15, R.color.inkLight, false);
+        t.setGravity(android.view.Gravity.CENTER);
+        box.addView(t);
+        bodyContainer.addView(box);
     }
 
     private void buildShell() {
@@ -350,6 +376,7 @@ public class LessonActivity extends Activity {
         if (noHeartsDialog != null && noHeartsDialog.isShowing()) noHeartsDialog.dismiss();
         noHeartsDialog = null;
         noHeartsDialogShown = false; // 允许 onResume 在红心仍为 0 时重新弹
+        Progress.get(this).flush(); // 强制落盘合并的进度
         super.onPause();
     }
 

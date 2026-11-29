@@ -6,6 +6,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.io.File;
+
 /** 设置页：静音 / 自动朗读 / 每日目标 / 重置进度。 */
 public class SettingsActivity extends BaseActivity {
 
@@ -54,14 +56,88 @@ public class SettingsActivity extends BaseActivity {
         });
         c.addView(onboarding);
 
+        // 离线语音包管理
+        c.addView(Ui.gap(this, 14));
+        c.addView(offlineAudioCard());
+
         c.addView(Ui.gap(this, 10));
         TextView reset = Ui.button(this, "重置全部进度", R.color.cardinal, R.color.dangerDark, R.color.card, 15);
         reset.setOnClickListener(v -> confirmReset());
         c.addView(reset);
 
         c.addView(Ui.gap(this, 10));
-        c.addView(Ui.tv(this, "聪聪学堂 · 完全离线 · 数据仅存于本机", 12, R.color.inkLight, false));
+        c.addView(Ui.tv(this, "聪聪学堂 · 数据仅存于本机 · 题目解析已内置", 12, R.color.inkLight, false));
     }
+
+    /** 离线语音包：状态 + 后台下载 + 多路并行下载 + 安装 */
+    private LinearLayout offlineAudioCard() {
+        LinearLayout card = Ui.card(this, R.color.card, 14);
+        card.setBackground(Ui.roundStroke(Ui.color(this, R.color.card),
+                Ui.color(this, R.color.line), Ui.dp(this, 2), Ui.dp(this, 14)));
+        boolean ready = OfflineAudio.isReady(this);
+        card.addView(Ui.tv(this, "🔊 离线语音包", 16, R.color.ink, true));
+        card.addView(Ui.gap(this, 4));
+        final TextView status = Ui.tv(this,
+                ready ? "✓ 已安装，可完全离线朗读" : "未安装：未安装时朗读走在线合成，同样需要联网。",
+                12, R.color.inkLight, false);
+        card.addView(status);
+        card.addView(Ui.gap(this, 10));
+
+        final TextView bg = Ui.button(this, "后台下载（可切后台）",
+                R.color.primary, R.color.primaryDark, R.color.card, 15);
+        bg.setOnClickListener(v -> {
+            final String url = "https://github.com/tanle-mtr/ChinaStudyFree/releases/download/v3.2.0/ChinaStudyFree-Offline-TTS.zip";
+            status.setText("正在对 GitHub 原站与镜像站测速…");
+            MirrorDownloader.pickFastest(url, new MirrorDownloader.SpeedCallback() {
+                @Override public void onProgress(String m) { status.setText(m); }
+                @Override public void onDone(String mirror, long ms) {
+                    long id = MirrorDownloader.startBackgroundDownload(SettingsActivity.this, mirror, url,
+                            "ChinaStudyFree-Offline-TTS.zip");
+                    status.setText(id > 0 ? "已转入后台下载，可在通知栏查看进度" : "后台下载不可用，请用下方并行下载");
+                }
+            });
+        });
+        card.addView(bg);
+        card.addView(Ui.gap(this, 8));
+
+        final TextView par = Ui.button(this, "多路并行下载（最高 256 路）",
+                R.color.secondary, R.color.secondaryDark, R.color.card, 15);
+        par.setOnClickListener(v -> {
+            final String url = "https://github.com/tanle-mtr/ChinaStudyFree/releases/download/v3.2.0/ChinaStudyFree-Offline-TTS.zip";
+            final int lanes = parallelLanes;
+            status.setText("测速中…");
+            MirrorDownloader.pickFastest(url, new MirrorDownloader.SpeedCallback() {
+                @Override public void onProgress(String m) { status.setText(m); }
+                @Override public void onDone(String mirror, long ms) {
+                    File f = new File(new File(getFilesDir(), "offline"), "offline-tts.zip");
+                    MirrorDownloader.downloadParallel(mirror, url, f, lanes, new MirrorDownloader.DownloadCallback() {
+                        @Override public void onProgress(final int p) { status.setText("并行下载中 " + p + "%"); }
+                        @Override public void onDone(final File file) {
+                            status.setText("下载完成，安装中…");
+                            OfflineAudio.install(SettingsActivity.this, file, ok -> {
+                                status.setText(ok ? "✓ 离线语音包已安装" : "安装失败");
+                                if (ok) { P.setOfflineTtsReady(true); rebuild(); }
+                            });
+                        }
+                        @Override public void onError(final String m) { status.setText(m); }
+                    });
+                }
+            });
+        });
+        card.addView(par);
+        card.addView(Ui.gap(this, 8));
+
+        // 并行路数选择
+        final TextView lanesBtn = Ui.ghostButton(this, "并行路数：" + parallelLanes + " 路", R.color.wolf);
+        lanesBtn.setOnClickListener(v -> {
+            parallelLanes = parallelLanes >= 256 ? 8 : parallelLanes * 2;
+            lanesBtn.setText("并行路数：" + parallelLanes + " 路");
+        });
+        card.addView(lanesBtn);
+        return card;
+    }
+
+    private int parallelLanes = 32;
 
     private LinearLayout toggleRow(String label, String desc, boolean on, View.OnClickListener flip) {
         LinearLayout card = Ui.rowCard(this, R.color.card, 14);

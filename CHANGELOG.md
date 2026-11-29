@@ -2,6 +2,49 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.2.0] — 2026-11-29
+
+**安卓端彻底换掉 WebView 内核**，并新增首次启动引导、离线资源与免费 AI 配置。
+
+### 安卓：纯原生内核（v3.0.0 → v3.2.0）
+
+- **零 WebView / 零网页资源**：改为纯 Java + `android.widget` + `org.json`，`app/build.gradle` 依赖为空。APK 体积 **51MB → 1.4MB**。
+- **148 本教材 / 3412 节课 / 13450 道题全内置**，解析（`exp`）随包分发，**离线即可看讲解**。
+- **UI 与功能对齐 Web**：顶部 HUD（红心/宝石/连胜/今日 XP）+ 底部 6 标签导航（学习/排行榜/错题本/商店/我的/教材）+ 3D 厚底按钮 + 星行；红心/宝石/连胜/每日任务/联赛/宝箱/成就/SRS 复习全部实现。
+- **首次启动引导（5 步）**：赞助页（微信二维码，明确标注**完全自愿、不影响功能、不设付费门槛**）→ 学段选择 → 教材版本偏好 → 离线资源 → AI 配置；任意步骤均可跳过。
+- **离线资源**：解析已内置无需下载；离线语音包可选下载，**GitHub 原站 + 3 个国内镜像并发测速自动选最快**，支持**系统后台下载**与**最高 256 路并行分块下载**，多路并行解压安装。
+- **免费 AI 问答**：内置 Kilo Gateway（匿名免费模型 `kilo-auto/free`，无需账号与 Key）、OpenCode Zen、自定义 OpenAI 兼容网关；**可暂不配置，保持 100% 离线可用**。配置后答题页可「✨ AI 讲解本题」。未下载离线语音时会明确提示**在线朗读同样需要联网**。
+- **网络权限说明**：仅申请 `INTERNET`，且只在用户主动使用 AI / 下载离线资源时才会联网。
+
+### 修复
+
+- 修复启动即闪退（进度条背景误将 `ColorDrawable` 强转 `GradientDrawable`）。
+- 修复布局错乱：水平容器误用垂直间距（红心/按钮/星行被挤出屏幕）、垂直卡片误用 `lpWeight`（成就名/菜单文字不可见）。
+- 修复进度条永远填不满（`fill` 与 `spacer` 权重未同步）。
+- 修复**错题本从不记录**（SRS 复习功能失效）、课程顺序解锁失效、自测题白送分、宝箱可重复领取、红心耗尽仍可无限答题。
+- 修复弹窗挂在已 `finish()` 的 Activity 上导致的 `WindowLeaked` / `BadTokenException`。
+- 修复 `Progress.resetAll()` 置空单例造成的新旧实例状态分裂。
+
+### 性能优化
+
+- `Progress.save()` 改为**延迟合并落盘**（300ms 静默期）+ `onPause` 强制 flush：单节课全量序列化次数由 7~12 次降到 1~2 次。
+- 清除 4 处冗余落盘（被调方法内部已落盘）。
+- `GradeActivity` 进度统计不再解析整年级教材 JSON（最高 673KB 主线程解析 → 0）。
+- `Data` 教材缓存改为 **LRU（最多 12 本）**，避免遍历 148 本后 OOM；解析改为少一次全量拷贝；扁平课时列表加缓存；教材摘要改为 id 索引。
+- `BookActivity` 学习路径改为**按单元懒加载**（单次最多创建 1600 个 View → 初始仅单元标题）。
+
+### 构建与发版
+
+- 修复干净 checkout 无法构建：`build:native` 自动先生成数据、`gradlew` → `./gradlew` 跨平台兼容。
+- 发版 workflow 切换到**主线纯原生工程**，不再构建已弃用的 Capacitor v2 工程；iOS 补齐平台工程生成与静态站构建输入，并支持可选签名。
+- Node 基础镜像 `20-slim → 26-slim`（Node 20 已 EOL，此为必要安全升级）；CI Actions 全部升级到官方最新。
+
+### 社区
+
+- 采纳并合入 [#19](https://github.com/tanle-mtr/ChinaStudyFree/pull/19)（@lcradio）：选择题答案判分修复，**Web / iOS / core 三端同步**并补 5 个回归测试。
+- 采纳并合入 [#17](https://github.com/tanle-mtr/ChinaStudyFree/pull/17)（@gqipan）服务端请求边界安全加固。
+- 新增 [CONTRIBUTORS.md](CONTRIBUTORS.md)；两位 PR 贡献者已受邀成为仓库协作者。
+
 ## [0.1.0] — 2026-10-18
 
 首个可分发版本。在开源上游 [ChinaStudyFree](https://github.com/caiyanqi/ChinaStudyFree)（小学公益 AI 学习平台）基础上改造为**四端统一 + 四学段**版本。

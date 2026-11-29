@@ -10,7 +10,7 @@
 - Docker = 静态 `out/` + Express AI 后端，一键起服务
 - 统一在线 AI 后端（`apps/server`）：出题 / 讲解 / 故事生成 + 语音合成 + 课本配图
 
-> 🤝 **参与贡献 / 安全 / 版本记录**：欢迎提 Issue 与 PR！开发环境、代码规约、双端黄金向量测试要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。安全与儿童隐私政策见 [SECURITY.md](SECURITY.md)；版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+> 🤝 **参与贡献 / 安全 / 版本记录**：欢迎提 Issue 与 PR！开发环境、代码规约、双端黄金向量测试要求见 [CONTRIBUTING.md](CONTRIBUTING.md)；社区贡献者名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。安全与儿童隐私政策见 [SECURITY.md](SECURITY.md)；版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -326,6 +326,8 @@ npx cap open ios                          # 用 Xcode 打开，配置签名后 A
 | [#17 fix(server): harden AI and TTS request boundaries](https://github.com/tanle-mtr/ChinaStudyFree/pull/17) | [@gqipan](https://github.com/Qipan-G) | 服务端请求边界安全加固：请求体收紧、参数类型/长度校验、TTS 并发限制、错误详情不外泄 | `apps/server/src/index.ts` |
 
 同时感谢所有提交议题（[#18](https://github.com/tanle-mtr/ChinaStudyFree/issues/18)、[#20](https://github.com/tanle-mtr/ChinaStudyFree/issues/20) 等）帮助定位安卓白屏问题的用户，以及上游项目与教材作者（见下方许可证说明）。
+
+完整贡献者名单（含内容与数据致谢）见 **[CONTRIBUTORS.md](CONTRIBUTORS.md)**。两位 PR 贡献者已受邀成为仓库协作者，欢迎一起参与后续迭代。
 
 ## 十、许可证
 

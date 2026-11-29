@@ -5,11 +5,11 @@ import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +18,20 @@ public final class Data {
     private Data() {}
 
     private static JSONObject INDEX;
-    private static final Map<String, JSONObject> BOOK_CACHE = new HashMap<>();
+    /**
+     * 教材 JSON 缓存。解析后的 org.json 对象树内存占用约为原文的 10~20 倍，
+     * 148 本全驻留会到 40~80MB（低端机 OOM），故用 LRU 只留最近 12 本。
+     */
+    private static final Map<String, JSONObject> BOOK_CACHE =
+            new LinkedHashMap<String, JSONObject>(16, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, JSONObject> eldest) {
+                    return size() > 12;
+                }
+            };
+    /** index.json 里 books 的 id → 摘要，避免每次线性扫 148 条 */
+    private static Map<String, JSONObject> BOOK_META;
+    /** 扁平课时列表缓存，避免每次重建大数组 */
+    private static final Map<String, List<JSONObject>> FLAT_CACHE = new HashMap<>();
 
     public static synchronized JSONObject index(Context c) {
         if (INDEX == null) INDEX = read(c, "data/index.json");
@@ -49,12 +62,15 @@ public final class Data {
 
     /** 按 id 找教材摘要（index.json 里的那一条） */
     public static JSONObject findBookMeta(Context c, String id) {
-        JSONArray books = arr(index(c), "books");
-        for (int k = 0; k < books.length(); k++) {
-            JSONObject b = books.optJSONObject(k);
-            if (b != null && id.equals(s(b, "id"))) return b;
+        if (BOOK_META == null) {
+            BOOK_META = new HashMap<>();
+            JSONArray books = arr(index(c), "books");
+            for (int k = 0; k < books.length(); k++) {
+                JSONObject b = books.optJSONObject(k);
+                if (b != null) BOOK_META.put(s(b, "id"), b);
+            }
         }
-        return null;
+        return BOOK_META.get(id);
     }
 
     /** 该年级的教材列表 */
@@ -68,8 +84,10 @@ public final class Data {
         return out;
     }
 
-    /** 一本书内所有课程的扁平有序列表 */
+    /** 一本书内所有课程的扁平有序列表（带缓存，避免重复遍历整棵树） */
     public static List<JSONObject> flatLessons(Context c, String bookId) {
+        List<JSONObject> cached = FLAT_CACHE.get(bookId);
+        if (cached != null) return cached;
         List<JSONObject> out = new ArrayList<>();
         JSONArray units = arr(book(c, bookId), "units");
         for (int u = 0; u < units.length(); u++) {
@@ -79,6 +97,8 @@ public final class Data {
                 if (L != null) out.add(L);
             }
         }
+        if (FLAT_CACHE.size() > 8) FLAT_CACHE.clear();
+        FLAT_CACHE.put(bookId, out);
         return out;
     }
 
@@ -93,15 +113,24 @@ public final class Data {
         return lesson == null ? 0 : arr(lesson, "questions").length();
     }
 
+    /**
+     * 读取并解析 assets 中的 JSON。
+     * 用 JSONTokener 流式解析，避免「ByteArrayOutputStream → String → JSONObject」
+     * 三份拷贝（教材 JSON 最大 125KB，拷贝三份就是 375KB 的临时垃圾）。
+     */
     private static JSONObject read(Context c, String path) {
         InputStream in = null;
         try {
             in = c.getAssets().open(path);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-            return new JSONObject(new String(bos.toByteArray(), StandardCharsets.UTF_8));
+            // 直接按字符读进 StringBuilder，省掉原来「byte[] 累积 → 再 new String」的一次全量拷贝
+            StringBuilder sb = new StringBuilder(1 << 16);
+            try (java.io.InputStreamReader r = new java.io.InputStreamReader(in, StandardCharsets.UTF_8)) {
+                char[] buf = new char[8192];
+                int n;
+                while ((n = r.read(buf)) > 0) sb.append(buf, 0, n);
+            }
+            Object v = new org.json.JSONTokener(sb.toString()).nextValue();
+            return (v instanceof JSONObject) ? (JSONObject) v : new JSONObject();
         } catch (Exception e) {
             android.util.Log.e("csf-data", "read failed: " + path, e);
             return new JSONObject();

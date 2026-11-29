@@ -151,6 +151,7 @@ public class Progress {
         safePut("reviewedEver", false); safePut("purchases", 0);
         // 首次启动引导（v3.2）：赞助页 → 学段 → 教材版本 → AI 配置
         safePut("onboardingDone", false);
+        safePut("offlineTtsReady", false);
         safePut("aiProvider", "kilo");       // kilo / opencode / custom / none
         safePut("aiBaseUrl", "");            // 自定义网关时填写
         safePut("aiKey", "");                // 自定义 Key（Kilo 匿名免费可留空）
@@ -172,6 +173,32 @@ public class Progress {
     private void safePut(String k, Object v) { try { m.put(k, v); } catch (JSONException ignore) {} }
 
     public synchronized void save() { sp.edit().putString(KEY, m.toString()).apply(); }
+
+    /**
+     * 合并落盘：一次连续操作里可能触发十几次 save()，每次都把整个状态树序列化一遍
+     * （几百 KB）会明显卡主线程。这里做延迟合并，只在 300ms 静默期后写一次，
+     * 并由 flush() 在页面切走时强制落盘，保证不丢数据。
+     */
+    private final android.os.Handler saveHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean saveScheduled = false;
+
+    public void saveMerged() {
+        if (saveScheduled) return;
+        saveScheduled = true;
+        saveHandler.postDelayed(() -> {
+            saveScheduled = false;
+            saveMerged();
+        }, 300);
+    }
+
+    /** 立即落盘（onPause / onStop 时调用） */
+    public void flush() {
+        if (!saveScheduled) return;
+        saveScheduled = false;
+        saveHandler.removeCallbacksAndMessages(null);
+        saveMerged();
+    }
 
     private int gi(String k, int def) { return m.optInt(k, def); }
     private long gl(String k, long def) { return m.optLong(k, def); }
@@ -209,7 +236,7 @@ public class Progress {
         }
         refreshHearts();
         settleLeagueIfNeeded();
-        save();
+        saveMerged();
     }
 
     // ===== 红心 =====
@@ -221,23 +248,23 @@ public class Progress {
         int nh = h - 1;
         long na = gl("nextHeartAt", 0);
         if (na == 0) na = System.currentTimeMillis() + HEART_RECHARGE_MS;
-        safePut("hearts", nh); safePut("nextHeartAt", na); save();
+        safePut("hearts", nh); safePut("nextHeartAt", na); saveMerged();
     }
     public void refreshHearts() {
         int h = getHearts(); long na = gl("nextHeartAt", 0);
-        if (h >= MAX_HEARTS) { if (na != 0) { safePut("nextHeartAt", 0); save(); } return; }
-        if (na == 0) { safePut("nextHeartAt", System.currentTimeMillis() + HEART_RECHARGE_MS); save(); return; }
+        if (h >= MAX_HEARTS) { if (na != 0) { safePut("nextHeartAt", 0); saveMerged(); } return; }
+        if (na == 0) { safePut("nextHeartAt", System.currentTimeMillis() + HEART_RECHARGE_MS); saveMerged(); return; }
         long now = System.currentTimeMillis(); boolean changed = false;
         while (na != 0 && now >= na && h < MAX_HEARTS) { h++; changed = true; na = (h < MAX_HEARTS) ? na + HEART_RECHARGE_MS : 0; }
-        if (changed) { safePut("hearts", h); safePut("nextHeartAt", na); save(); }
+        if (changed) { safePut("hearts", h); safePut("nextHeartAt", na); saveMerged(); }
     }
-    public void refillHeartsFull() { safePut("hearts", MAX_HEARTS); safePut("nextHeartAt", 0); save(); }
+    public void refillHeartsFull() { safePut("hearts", MAX_HEARTS); safePut("nextHeartAt", 0); saveMerged(); }
     public void addHeart(int n) {
         if (n <= 0) return; refreshHearts();
         int h = getHearts(); if (h >= MAX_HEARTS) return;
         int next = Math.min(MAX_HEARTS, h + n);
         safePut("hearts", next); if (next >= MAX_HEARTS) safePut("nextHeartAt", 0);
-        save();
+        saveMerged();
     }
     public int awardReviewHeart(int correctCount) {
         if (gs("lastReviewHeartDate","").equals(todayStr())) return 0;
@@ -245,28 +272,28 @@ public class Progress {
         int h = getHearts(); if (h >= MAX_HEARTS) return 0;
         int granted = Math.min(REVIEW_HEART_REWARD, MAX_HEARTS - h);
         if (granted <= 0) return 0;
-        addHeart(granted); safePut("lastReviewHeartDate", todayStr()); save();
+        addHeart(granted); safePut("lastReviewHeartDate", todayStr()); saveMerged();
         return granted;
     }
     public boolean buyHeartRefill() {
         refreshHearts(); int h = getHearts(), g = gi("gems",0);
         if (h >= MAX_HEARTS || g < HEART_REFILL_COST) return false;
         safePut("gems", g - HEART_REFILL_COST); safePut("hearts", MAX_HEARTS); safePut("nextHeartAt", 0);
-        safePut("purchases", gi("purchases",0)+1); save(); return true;
+        safePut("purchases", gi("purchases",0)+1); saveMerged(); return true;
     }
 
     // ===== 宝石 =====
     public int getGems() { return gi("gems", 0); }
     public int getLifetimeGems() { return gi("lifetimeGems", 0); }
-    public void addGems(int n) { if (n <= 0) return; safePut("gems", gi("gems",0)+n); safePut("lifetimeGems", gi("lifetimeGems",0)+n); save(); }
-    public boolean spendGems(int n) { if (n <= 0) return true; if (gi("gems",0) < n) return false; safePut("gems", gi("gems",0)-n); save(); return true; }
+    public void addGems(int n) { if (n <= 0) return; safePut("gems", gi("gems",0)+n); safePut("lifetimeGems", gi("lifetimeGems",0)+n); saveMerged(); }
+    public boolean spendGems(int n) { if (n <= 0) return true; if (gi("gems",0) < n) return false; safePut("gems", gi("gems",0)-n); saveMerged(); return true; }
 
     // ===== 护盾 / 连胜 =====
     public int getStreakFreezes() { return gi("streakFreezes", 0); }
     public boolean buyStreakFreeze() {
         int f = getStreakFreezes(), g = gi("gems",0);
         if (f >= MAX_FREEZES || g < FREEZE_COST) return false;
-        safePut("gems", g - FREEZE_COST); safePut("streakFreezes", f+1); safePut("purchases", gi("purchases",0)+1); save(); return true;
+        safePut("gems", g - FREEZE_COST); safePut("streakFreezes", f+1); safePut("purchases", gi("purchases",0)+1); saveMerged(); return true;
     }
     public int getStreak() { return gi("streak", 0); }
     public int getXp() { return gi("xp", 0); }
@@ -282,7 +309,7 @@ public class Progress {
             else if (gap > 1) { int missed = gap - 1; if (freezes >= missed) { streak = streak + 1; freezes -= missed; } else streak = 1; }
         }
         safePut("streak", streak); safePut("lastActiveDate", today); safePut("streakFreezes", freezes);
-        maybeMilestone(streak); save(); return streak;
+        maybeMilestone(streak); saveMerged(); return streak;
     }
     private void maybeMilestone(int streak) {
         for (int i = 0; i < STREAK_MILESTONE.length; i++) {
@@ -308,12 +335,12 @@ public class Progress {
         if (last.equals(today)) return false;
         if (daysBetween(last, today) < 2) return false;
         Calendar c = Calendar.getInstance(); c.add(Calendar.DAY_OF_MONTH, -1);
-        safePut("gems", g - STREAK_MAKEUP_COST); safePut("lastActiveDate", dateKey(c.getTime())); save(); return true;
+        safePut("gems", g - STREAK_MAKEUP_COST); safePut("lastActiveDate", dateKey(c.getTime())); saveMerged(); return true;
     }
 
     // ===== 每日目标 =====
     public int getDailyGoal() { return gi("dailyGoal", DEFAULT_DAILY_GOAL); }
-    public void setDailyGoal(int g) { safePut("dailyGoal", Math.max(10, Math.min(500, g))); save(); }
+    public void setDailyGoal(int g) { safePut("dailyGoal", Math.max(10, Math.min(500, g))); saveMerged(); }
     public int getTodayXp() { return gs("lastXpDate","").equals(todayStr()) ? gi("todayXp",0) : 0; }
 
     private void applyXpGain(int xp) {
@@ -374,7 +401,7 @@ public class Progress {
         if (isFirstPerfect) { JSONObject pf = gj("perfectedLessons"); try { pf.put(lessonId, true); } catch (JSONException ignore) {} safePut("perfectedLessons", pf); }
         try { JSONObject lh = gj("lessonHistory"); lh.put(todayStr(), lh.optInt(todayStr(),0)+1); safePut("lessonHistory", lh); } catch (JSONException ignore) {}
         if (accuracy >= 0.999) clearMistakesForLesson(lessonId);
-        save();
+        saveMerged();
         return o;
     }
 
@@ -394,12 +421,12 @@ public class Progress {
         JSONObject entry = new JSONObject();
         try { entry.put("lessonId", lessonId); entry.put("lessonTitle", lessonTitle); entry.put("question", question);
             entry.put("addedAt", nowIso()); entry.put("box", 1); entry.put("correctCount", 0); entry.put("nextReviewDate", todayStr()); } catch (JSONException ignore) {}
-        out.put(entry); safePut("mistakesBank", out); save();
+        out.put(entry); safePut("mistakesBank", out); saveMerged();
     }
     public void clearMistakesForLesson(String lessonId) {
         JSONArray arr = ga("mistakesBank"), out = new JSONArray();
         for (int i = 0; i < arr.length(); i++) { JSONObject e = arr.optJSONObject(i); if (e == null || !e.optString("lessonId").equals(lessonId)) out.put(e); }
-        safePut("mistakesBank", out); save();
+        safePut("mistakesBank", out); saveMerged();
     }
     public int getMistakeCount() { return ga("mistakesBank").length(); }
 
@@ -427,7 +454,7 @@ public class Progress {
             } catch (JSONException ignore) {}
             out.put(e);
         }
-        safePut("mistakesBank", out); save(); return newlyGrad;
+        safePut("mistakesBank", out); saveMerged(); return newlyGrad;
     }
 
     public int awardReviewXP(int correctCount, int reviewedCount) {
@@ -436,7 +463,7 @@ public class Progress {
         int xp = Math.max(0, correctCount) * 5;
         safePut("dailyReviews", gi("dailyReviews",0)+Math.max(0,reviewedCount));
         if (!gb("reviewedEver",false)) safePut("reviewedEver", true);
-        applyXpGain(xp); save(); bumpStreakIfNeeded(); return xp;
+        applyXpGain(xp); saveMerged(); bumpStreakIfNeeded(); return xp;
     }
 
     public List<JSONObject> getDueMistakes() {
@@ -509,7 +536,7 @@ public class Progress {
         if (cq.optBoolean(key, false)) return false;
         if (questProgress(q.kind) < q.target) return false;
         try { cq.put(key, true); } catch (JSONException ignore) {}
-        safePut("claimedQuests", cq); addGems(q.reward); save(); return true;
+        safePut("claimedQuests", cq); addGems(q.reward); saveMerged(); return true;
     }
     public int claimableQuestCount() {
         int n = 0;
@@ -531,7 +558,7 @@ public class Progress {
         int idx = Math.min(Math.max(0, eff), DAILY_REWARD_TABLE.length-1);
         int reward = DAILY_REWARD_TABLE[idx];
         safePut("gems", gi("gems",0)+reward); safePut("lifetimeGems", gi("lifetimeGems",0)+reward);
-        safePut("lastDailyRewardDate", today); save(); return reward;
+        safePut("lastDailyRewardDate", today); saveMerged(); return reward;
     }
     public boolean dailyRewardClaimedToday() { return gs("lastDailyRewardDate","").equals(todayStr()); }
 
@@ -540,7 +567,7 @@ public class Progress {
         JSONObject cc = gj("claimedChests");
         if (cc.optBoolean(chestId, false)) return false;
         try { cc.put(chestId, true); } catch (JSONException ignore) {}
-        safePut("claimedChests", cc); save(); return true;
+        safePut("claimedChests", cc); saveMerged(); return true;
     }
     public boolean chestClaimed(String chestId) { return gj("claimedChests").optBoolean(chestId, false); }
     /** 三档随机宝箱奖励（与 web chestLogic.rollChestReward 同概率 85/10/5） */
@@ -594,7 +621,7 @@ public class Progress {
             }
         }
         safePut("unlockedAchievements", ua);
-        if (!newly.isEmpty()) save();
+        if (!newly.isEmpty()) saveMerged();
         return newly;
     }
     public int getUnlockedAchievementCount() { return gj("unlockedAchievements").length(); }
@@ -604,11 +631,11 @@ public class Progress {
     public boolean leagueUnlocked() { return gj("completedLessons").length() >= UNLOCK_LESSONS; }
     private String leagueSeedStr() {
         String salt = gs("leagueSalt","");
-        if (salt.isEmpty()) { salt = Long.toHexString(System.currentTimeMillis()) + "-" + Long.toHexString(new java.util.Random().nextLong()); safePut("leagueSalt", salt); save(); }
+        if (salt.isEmpty()) { salt = Long.toHexString(System.currentTimeMillis()) + "-" + Long.toHexString(new java.util.Random().nextLong()); safePut("leagueSalt", salt); saveMerged(); }
         return salt;
     }
     public String getLeagueTier() { return gs("leagueTier", "bronze"); }
-    public void setLeagueTier(String t) { safePut("leagueTier", t); save(); }
+    public void setLeagueTier(String t) { safePut("leagueTier", t); saveMerged(); }
     private static String weekStartKey(Date d) {
         Calendar c = Calendar.getInstance(); if (d != null) c.setTime(d);
         int dow = c.get(Calendar.DAY_OF_WEEK);
@@ -674,26 +701,26 @@ public class Progress {
         safePut("pendingLeagueResult", pr);
     }
     public JSONObject getPendingLeagueResult() { Object o = m.opt("pendingLeagueResult"); return (o instanceof JSONObject && o != JSONObject.NULL) ? (JSONObject) o : null; }
-    public void clearPendingLeagueResult() { safePut("pendingLeagueResult", JSONObject.NULL); save(); }
+    public void clearPendingLeagueResult() { safePut("pendingLeagueResult", JSONObject.NULL); saveMerged(); }
     public JSONObject getPendingStreakMilestone() { Object o = m.opt("pendingStreakMilestone"); return (o instanceof JSONObject && o != JSONObject.NULL) ? (JSONObject) o : null; }
-    public void clearPendingStreakMilestone() { safePut("pendingStreakMilestone", JSONObject.NULL); save(); }
+    public void clearPendingStreakMilestone() { safePut("pendingStreakMilestone", JSONObject.NULL); saveMerged(); }
 
     // ===== 选择与偏好 =====
     public int getSelectedGrade() { return gi("selectedGrade",0); }
-    public void setSelectedGrade(int g) { safePut("selectedGrade", g); save(); }
+    public void setSelectedGrade(int g) { safePut("selectedGrade", g); saveMerged(); }
     public String getSelectedStage() { return gs("selectedStage",""); }
     public void setSelectedStage(String s) {
         if (s == null || s.isEmpty()) { safePut("selectedStage",""); safePut("lastStage",""); }
         else { safePut("selectedStage", s); safePut("lastStage", s); }
-        save();
+        saveMerged();
     }
     public String getLastStage() { String s = gs("lastStage",""); return s.isEmpty() ? gs("selectedStage","") : s; }
     public String getActiveBookId() { return gs("activeBookId",""); }
-    public void setActiveBookId(String id) { safePut("activeBookId", id); save(); }
+    public void setActiveBookId(String id) { safePut("activeBookId", id); saveMerged(); }
     public boolean isMuted() { return gb("muted", false); }
-    public void setMuted(boolean v) { safePut("muted", v); save(); }
+    public void setMuted(boolean v) { safePut("muted", v); saveMerged(); }
     public boolean isAutoNarrate() { return gb("autoNarrate", true); }
-    public void setAutoNarrate(boolean v) { safePut("autoNarrate", v); save(); }
+    public void setAutoNarrate(boolean v) { safePut("autoNarrate", v); saveMerged(); }
 
     /** 就地重置当前单例。不能把 sInstance 置空，否则已存在的 Activity 仍持有旧实例，
      *  而新页面 get() 会创建新实例，两个实例各自 save() 会互相覆盖导致进度分裂。 */
@@ -719,17 +746,21 @@ public class Progress {
 
     // ===== 派生 / 便捷查询 =====
     public int getCompletedLessonCount() { return gj("completedLessons").length(); }
+    /** 全部已完成课程记录（供按教材统计进度，避免解析整本教材 JSON） */
+    public JSONObject getCompletedLessonsObj() { return gj("completedLessons"); }
     public void setActiveLesson(String id, String title) {
         safePut("activeLessonId", id == null ? "" : id);
         safePut("activeLessonTitle", title == null ? "" : title);
-        save();
+        saveMerged();
     }
     public String getActiveLessonId() { return gs("activeLessonId", ""); }
     public String getActiveLessonTitle() { return gs("activeLessonTitle", ""); }
 
     // ===== 首次引导 / AI 配置（v3.2）=====
     public boolean isOnboardingDone() { return gb("onboardingDone", false); }
-    public void setOnboardingDone(boolean v) { safePut("onboardingDone", v); save(); }
+    public void setOnboardingDone(boolean v) { safePut("onboardingDone", v); saveMerged(); }
+    public boolean isOfflineTtsReady() { return gb("offlineTtsReady", false); }
+    public void setOfflineTtsReady(boolean v) { safePut("offlineTtsReady", v); saveMerged(); }
     public String getAiProvider() { return gs("aiProvider", "kilo"); }
     public String getAiBaseUrl() { return gs("aiBaseUrl", ""); }
     public String getAiKey() { return gs("aiKey", ""); }
@@ -739,7 +770,7 @@ public class Progress {
         safePut("aiBaseUrl", baseUrl == null ? "" : baseUrl);
         safePut("aiKey", key == null ? "" : key);
         safePut("aiModel", model == null || model.isEmpty() ? "kilo-auto/free" : model);
-        save();
+        saveMerged();
     }
     /** 教材版本偏好：key = stage + ":" + subject → publisher id */
     public String getSubjectVersion(String stage, String subject) {
@@ -751,7 +782,7 @@ public class Progress {
             if (publisherId == null || publisherId.isEmpty()) v.remove(stage + ":" + subject);
             else v.put(stage + ":" + subject, publisherId);
         } catch (JSONException ignore) {}
-        safePut("subjectVersions", v); save();
+        safePut("subjectVersions", v); saveMerged();
     }
     /** 红心回满还需秒数；已满返回 0 */
     public int heartRegenRemaining() {
@@ -767,7 +798,7 @@ public class Progress {
     // 兼容性别名（旧版 LessonActivity 调用）
     public int answers() { return gi("answers",0); }
     public int correct() { return gi("correct",0); }
-    public void record(boolean ok) { safePut("answers", gi("answers",0)+1); if (ok) safePut("correct", gi("correct",0)+1); save(); }
+    public void record(boolean ok) { safePut("answers", gi("answers",0)+1); if (ok) safePut("correct", gi("correct",0)+1); saveMerged(); }
     public boolean isDone(String lessonId) { return isLessonDone(lessonId); }
     public void markDone(String lessonId) { /* 由 completeLesson 处理，保留用于兼容 */ }
 }

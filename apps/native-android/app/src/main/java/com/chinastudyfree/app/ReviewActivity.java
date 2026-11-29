@@ -104,7 +104,6 @@ public class ReviewActivity extends BaseActivity {
             marked[0] = true;
             boolean correct = (v == right);
             P.reviewMistake(e.optString("lessonId", ""), q == null ? -1 : q.optInt("id", -1), correct);
-            P.save();
             sessionReviewed++; if (correct) sessionCorrect++;
             // 灰掉操作区
             right.setClickable(false); right.setAlpha(0.5f);

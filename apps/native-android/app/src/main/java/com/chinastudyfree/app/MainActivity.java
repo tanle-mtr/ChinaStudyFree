@@ -184,7 +184,6 @@ public class MainActivity extends BaseActivity {
             TextView claim = Ui.button(this, "领取奖励", R.color.warning, R.color.warningDark, R.color.eel, 15);
             claim.setOnClickListener(v -> {
                 P.claimQuest(q);
-                P.save();
                 rebuild();
             });
             card.addView(claim);
