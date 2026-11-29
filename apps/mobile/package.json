@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build:web": "npm run build:web",
+    "build:web": "npm run build --workspace=china-study-free",
     "add:android": "cap add android",
     "add:ios": "cap add ios",
     "sync:android": "cap sync android",

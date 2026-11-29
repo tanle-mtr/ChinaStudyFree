@@ -1,13 +1,18 @@
 apply plugin: 'com.android.application'
 
 // ── 发布签名配置 ────────────────────────────────────────────────
-// 读取 android/keystore.properties（演示密钥随仓库提供，正式上架请替换）；
-// 若文件缺失则回退到 debug 签名，保证 `assembleRelease` 不会因缺密钥而失败。
+// 该 Capacitor 工程已弃用（当前主线为 apps/native-android 纯原生 v3.x）。
+// Release 必须有真实发布密钥：缺密钥时直接失败，不再回退 debug 签名——
+// debug 签名的包无法与正式包互相覆盖，也不得上架，容易误导使用者。
 def keystorePropsFile = rootProject.file("keystore.properties")
 def hasReleaseKeystore = keystorePropsFile.exists()
 def keystoreProps = new Properties()
 if (hasReleaseKeystore) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
+} else {
+    throw new GradleException(
+        "缺少发布密钥 apps/mobile/android/keystore.properties：Release 构建必须使用真实发布签名，" +
+        "不允许回退 debug。该 Capacitor 工程已弃用，正式发版请用 apps/native-android。")
 }
 
 android {
@@ -27,21 +32,19 @@ android {
         }
     }
     signingConfigs {
-        if (hasReleaseKeystore) {
-            release {
-                storeFile rootProject.file(keystoreProps['storeFile'])
-                storePassword keystoreProps['storePassword']
-                keyAlias keystoreProps['keyAlias']
-                keyPassword keystoreProps['keyPassword']
-            }
+        release {
+            storeFile rootProject.file(keystoreProps['storeFile'])
+            storePassword keystoreProps['storePassword']
+            keyAlias keystoreProps['keyAlias']
+            keyPassword keystoreProps['keyPassword']
         }
     }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            // 有发布密钥则用发布签名，否则沿用 debug 签名（便于无密钥环境出包）
-            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+            // 缺发布密钥直接失败，绝不产出 debug 签名的「伪 Release」包
+            signingConfig signingConfigs.release
         }
         debug {
             applicationIdSuffix ""

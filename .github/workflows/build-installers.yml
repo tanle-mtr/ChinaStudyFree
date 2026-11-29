@@ -111,14 +111,13 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/deb/*.deb
           retention-days: 30
 
-  # ───────────────────────── 安卓（发布签名 APK + AAB）─────────────────────────
+  # ───────────────────────── 安卓（主线：纯原生 v3.x，非 Capacitor）─────────────────────────
+  # 当前正式方向是 apps/native-android/（零 WebView / 零依赖 / versionCode 10）。
+  # apps/mobile/android 是已弃用的 Capacitor v2 工程，且被 .gitignore 忽略，
+  # 干净 checkout 里不存在，绝对不能作为发版输入。
   android:
-    name: 安卓 APK / AAB
-    needs: web
+    name: 安卓 APK（纯原生主线）
     runs-on: ubuntu-latest
-    # 在仓库 Secrets 里配置 ANDROID_KEYSTORE_BASE64 / ANDROID_STORE_PASSWORD /
-    # ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD 即用你自己的发布密钥签名；
-    # 未配置时 Gradle 会回退到仓库内的演示密钥（见 apps/mobile/android/keystore.properties）
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -135,16 +134,14 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v3
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-out
-          path: apps/web/out
       - run: npm ci --ignore-scripts
-      - name: 同步 Web 资源到安卓工程
-        working-directory: apps/mobile
-        run: npx cap sync android
-      - name: 若提供签名 Secrets 则写入 keystore.properties
-        working-directory: apps/mobile/android
+      # build:native:data 内部会先跑 build:data（output/ → apps/web/public/data），
+      # 再把 148 本教材合并成 app/src/main/assets/data —— 两个目录都被 gitignore，
+      # 必须由 CI 现场生成，否则 prepare-data.mjs 必然报「找不到源数据」。
+      - name: 生成原生端内置数据
+        run: npm run build:native:data
+      - name: 写入发布签名（未配置 Secrets 时保持无签名，不回退 debug）
+        working-directory: apps/native-android
         if: env.KEYSTORE_B64 != ''
         shell: bash
         run: |
@@ -156,57 +153,106 @@ jobs:
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           PROPS
-      - name: 构建 APK + AAB
-        working-directory: apps/mobile/android
+      - name: 构建 APK
+        working-directory: apps/native-android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease
+          ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: android-installers
-          path: |
-            apps/mobile/android/app/build/outputs/apk/release/*.apk
-            apps/mobile/android/app/build/outputs/bundle/release/*.aab
+          path: apps/native-android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
-  # ───────────────────────── iOS（未签名 IPA）─────────────────────────
+  # ───────────────────────── iOS（Capacitor）─────────────────────────
+  # 注意：apps/mobile/ios/ 与 apps/lite/dist/ 都被 .gitignore 忽略，干净 checkout 里
+  # 两者都不存在。必须先 build:data → build:lite 生成静态站，再 cap add ios 创建平台工程，
+  # 最后 cap sync ios 拷贝资源 —— 原流程直接 cap sync 必然失败。
   ios:
-    name: iOS 未签名 IPA
-    needs: web
+    name: iOS IPA（可选签名）
     runs-on: macos-14
+    env:
+      IOS_CERT_B64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+      IOS_CERT_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROFILE_B64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-out
-          path: apps/web/out
       - run: npm ci --ignore-scripts
-      - name: 同步 Web 资源到 iOS 工程
+      - name: 生成静态站产物（apps/lite/dist）
+        run: |
+          npm run build:data
+          npm run build:lite
+      - name: 创建 iOS 平台工程并同步资源
         working-directory: apps/mobile
         run: |
+          # 平台目录被忽略，干净 checkout 必须先 add（已存在时幂等）
+          if [ ! -d ios ]; then npx cap add ios; fi
           npx cap sync ios
           cd ios/App && pod install --repo-update || true
-      - name: 归档（不签名）
-        working-directory: apps/mobile/ios/App
+      - name: 导入签名材料（仅当提供 Secrets）
+        if: env.IOS_CERT_B64 != '' && env.IOS_PROFILE_B64 != ''
         run: |
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
-            -sdk iphoneos -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
-            build
-      - name: 打包为 IPA（Payload 结构，未签名）
+          security create-keychain -p ci-build.keychain-db ci-build.keychain-db
+          security set-keychain-settings -lut 21600 ci-build.keychain-db
+          security unlock-keychain -p ci-build.keychain-db ci-build.keychain-db
+          echo "$IOS_CERT_B64" | base64 -d > /tmp/cert.p12
+          security import /tmp/cert.p12 -k ci-build.keychain-db -P "$IOS_CERT_PASSWORD" -A
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci-build.keychain-db ci-build.keychain-db
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$IOS_PROFILE_B64" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/ci.mobileprovision
+          security list-keychains -d user -s ci-build.keychain-db
+          # ad-hoc 分发：签名后可安装到已注册设备；App Store 分发需改 method 为 app-store
+          cat > apps/mobile/ios/App/exportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>ad-hoc</string>
+            <key>teamID</key><string>${IOS_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>stripSwiftSymbols</key><true/>
+            <key>uploadBitcode</key><false/>
+          </dict></plist>
+          PLIST
+      - name: 归档
         working-directory: apps/mobile/ios/App
+        shell: bash
         run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qry 聪聪学堂-ios-unsigned.ipa Payload
+          if [ -n "$IOS_CERT_B64" ] && [ -n "$IOS_PROFILE_B64" ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+              -sdk iphoneos -derivedDataPath build archive \
+              -archivePath build/App.xcarchive \
+              CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$IOS_TEAM_ID"
+            xcodebuild -exportArchive -archivePath build/App.xcarchive \
+              -exportOptionsPlist exportOptions.plist -exportPath build/export
+          else
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+              -sdk iphoneos -derivedDataPath build \
+              CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+            mkdir -p build/export
+            cp -R build/Build/Products/Release-iphoneos/App.app build/export/
+          fi
+      - name: 打包 IPA
+        working-directory: apps/mobile/ios/App/build/export
+        run: |
+          if [ -n "$IOS_CERT_B64" ] && [ -n "$IOS_PROFILE_B64" ]; then
+            # 签名分支：xcodebuild -exportArchive 已产出 App.ipa，直接改名
+            [ -f App.ipa ] && mv App.ipa 聪聪学堂-ios-signed.ipa
+          else
+            # 未签名分支：手工构造 Payload 结构
+            mkdir -p Payload
+            cp -R App.app Payload/
+            zip -qry 聪聪学堂-ios-unsigned.ipa Payload
+          fi
+          ls -la *.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: apps/mobile/ios/App/聪聪学堂-ios-unsigned.ipa
+          path: apps/mobile/ios/App/build/export/*.ipa
           retention-days: 30
 
   # ───────────────────────── Docker 镜像（tar 归档）─────────────────────────

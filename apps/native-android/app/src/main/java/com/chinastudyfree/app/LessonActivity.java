@@ -219,7 +219,9 @@ public class LessonActivity extends Activity {
             card.addView(reveal);
             reveal.setOnClickListener(v -> {
                 if (answeredCount > idx) return;
-                answeredCount++; correctCount++; // 自测计为完成
+                // 与 Lite 端 settle(q, false, ...) 一致：自测题推进进度但绝不记为答对。
+                // 若 correctCount++，不看题也能拿满分/三星与宝石，学习记录失真。
+                answeredCount++;
                 fbSlot.removeAllViews();
                 fbSlot.addView(Ui.feedback(this,
                         "参考答案：" + ans + (exp.length() > 0 ? "\n\n解析：" + exp : ""), true));

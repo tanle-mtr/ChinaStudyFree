@@ -101,7 +101,14 @@ function lessonKey(L, filename) {
 
 function main() {
   if (!fs.existsSync(path.join(SRC, "index.json"))) {
-    throw new Error("找不到源数据：" + SRC);
+    // apps/web/public/data 是 .gitignore 的生成目录，干净 checkout 里必然不存在。
+    // 不能只抛一句「找不到」让人猜，给出可直接复制的修复命令。
+    throw new Error(
+      "找不到源数据：" + SRC + "\n" +
+      "该目录是构建产物（已被 .gitignore 忽略），请先从仓库根目录运行：\n" +
+      "  npm ci && npm run build:data\n" +
+      "然后再执行本脚本。"
+    );
   }
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "books"), { recursive: true });

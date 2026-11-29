@@ -24,6 +24,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: 生成前端数据（output/ → public/data，类型检查/lint 依赖）
+        run: npm run build:data
       - name: 核心单元测试（@cstf/core，黄金向量锁死 Web/iOS 双端一致）
         run: npm run test --workspace=@cstf/core
       - name: 全 workspace 类型检查（core / web / server）
