@@ -316,7 +316,18 @@ npx cap open ios                          # 用 Xcode 打开，配置签名后 A
 
 ---
 
-## 九、许可证
+## 九、特别鸣谢 🙏
+
+感谢社区贡献者通过 Pull Request 帮助改进本项目。以下 PR 的建议已被采纳并合入主线（实现可能经三端对齐后手工改写，见各 PR 说明）：
+
+| PR | 贡献者 | 内容 | 落地位置 |
+| --- | --- | --- | --- |
+| [#19 fix：选择答案 BUG](https://github.com/tanle-mtr/ChinaStudyFree/pull/19) | [@lcradio](https://github.com/lcradio) | 指出选择题答案为选项内容且以字母开头时（如 `an apple` / `a apple`）会被误判；已同步修复 web / iOS / core 判分逻辑并加回归测试 | `packages/core/src/grade.ts`、`apps/web/src/components/question/ChoiceQuestion.tsx`、iOS `Grade.swift` |
+| [#17 fix(server): harden AI and TTS request boundaries](https://github.com/tanle-mtr/ChinaStudyFree/pull/17) | [@gqipan](https://github.com/Qipan-G) | 服务端请求边界安全加固：请求体收紧、参数类型/长度校验、TTS 并发限制、错误详情不外泄 | `apps/server/src/index.ts` |
+
+同时感谢所有提交议题（[#18](https://github.com/tanle-mtr/ChinaStudyFree/issues/18)、[#20](https://github.com/tanle-mtr/ChinaStudyFree/issues/20) 等）帮助定位安卓白屏问题的用户，以及上游项目与教材作者（见下方许可证说明）。
+
+## 十、许可证
 
 本项目以 **MIT 许可证** 开源（见 [LICENSE](LICENSE)）—— 允许自由使用、修改和分发（含商业用途），唯需保留版权与许可声明。
 
@@ -326,7 +337,7 @@ npx cap open ios                          # 用 Xcode 打开，配置签名后 A
 
 ---
 
-## 十、打赏支持 ☕
+## 十一、打赏支持 ☕
 
 聪聪学堂是**完全免费、无广告、无内购**的公益项目（MIT 开源，四端 + 四学段全部可用）。
 如果它对你的孩子或学生有帮助，欢迎**自愿**打赏一杯咖啡 —— 打赏完全不影响任何功能，不设任何付费门槛。

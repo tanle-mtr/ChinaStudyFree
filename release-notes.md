@@ -121,6 +121,15 @@
 - 教材结构数据来自 [TapXWorld/ChinaTextbook](https://github.com/TapXWorld/ChinaTextbook)（开源教材库，仅供学习使用；题目均为 AI 原创，不搬运教材原题）
 - 免费语音兜底基于 [edge-tts](https://github.com/rany2/edge-tts)（MIT）的方案，使用微软 Edge 朗读公共服务，请遵守微软服务条款
 
+### 特别鸣谢（社区 PR）
+
+感谢以下贡献者的 Pull Request（建议已采纳并合入主线）：
+
+- [@lcradio](https://github.com/lcradio) — [PR #19](https://github.com/tanle-mtr/ChinaStudyFree/pull/19)：修复选择题答案为选项内容且以字母开头时的误判（三端判分逻辑同步 + 回归测试）。
+- [@gqipan](https://github.com/Qipan-G) — [PR #17](https://github.com/tanle-mtr/ChinaStudyFree/pull/17)：服务端 AI/TTS 请求边界安全加固（请求体限制、参数校验、并发限制、错误详情不外泄）。
+
+也感谢提交议题 #18 / #20 帮助定位安卓白屏问题的用户。
+
 ## 💌 写在最后
 
 我们相信：**每一个中国孩子，无论身处北上广深，还是大山深处的乡村小学，都应该拥有一样好的学习资源。**
