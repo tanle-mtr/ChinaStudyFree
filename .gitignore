@@ -55,3 +55,6 @@ apps/native-android/keystore/
 # 系统
 .DS_Store
 Thumbs.db
+
+# 根目录测试用 APK（构建产物，不进版本库）
+/*.apk
