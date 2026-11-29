@@ -36,6 +36,6 @@
     "icons:android": "python scripts/gen-android-icons.py"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   }
 }
