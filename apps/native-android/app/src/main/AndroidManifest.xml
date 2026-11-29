@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 完全离线：不申请 INTERNET 权限，不加载任何网页 -->
+    <!-- 仅「AI 问答」功能联网：用户可在引导/设置里配置 Kilo Gateway 匿名免费模型、
+         OpenCode 或自有 Key；不配置则应用 100% 离线可用。绝不加载网页。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -28,6 +30,7 @@
         <activity android:name=".ShopActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".ProfileActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".TextbooksActivity" android:configChanges="orientation|screenSize|uiMode" />
+        <activity android:name=".OnboardingActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".AchievementsActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".SettingsActivity" android:configChanges="orientation|screenSize|uiMode" />
     </application>

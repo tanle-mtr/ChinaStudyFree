@@ -225,10 +225,35 @@ public class LessonActivity extends Activity {
                 fbSlot.removeAllViews();
                 fbSlot.addView(Ui.feedback(this,
                         "参考答案：" + ans + (exp.length() > 0 ? "\n\n解析：" + exp : ""), true));
+                addAiExplainButton(fbSlot);
                 reveal.setVisibility(View.GONE);
                 addContinue();
             });
         }
+    }
+
+    /** 在反馈区追加「AI 讲解本题」按钮（仅配置了 AI 时可用） */
+    private void addAiExplainButton(LinearLayout fbSlot) {
+        if (currentQuestion == null) return;
+        TextView aiBtn = Ui.ghostButton(this, "✨ AI 讲解本题", R.color.secondary);
+        aiBtn.setOnClickListener(v -> {
+            aiBtn.setText("AI 讲解中…");
+            aiBtn.setClickable(false);
+            final String q = Data.s(currentQuestion, "q");
+            final String a = Data.s(currentQuestion, "ans");
+            final String e = Data.s(currentQuestion, "exp");
+            AiClient.explain(this, q, a, e, new AiClient.Callback() {
+                @Override public void onResult(String text) {
+                    fbSlot.addView(Ui.feedback(LessonActivity.this, "AI 讲解：" + text, true));
+                }
+                @Override public void onError(String message) {
+                    Ui.toast(LessonActivity.this, message);
+                    aiBtn.setText("✨ AI 讲解本题");
+                    aiBtn.setClickable(true);
+                }
+            });
+        });
+        fbSlot.addView(aiBtn);
     }
 
     private void setProgress(float frac) {
@@ -261,6 +286,7 @@ public class LessonActivity extends Activity {
         fbSlot.removeAllViews();
         fbSlot.addView(Ui.feedback(this,
                 (ok ? "✓ 答对了！" : "✗ 正确答案：" + ans) + (exp.length() > 0 ? "\n\n解析：" + exp : ""), ok));
+        addAiExplainButton(fbSlot);
         addContinue();
     }
 
@@ -271,6 +297,7 @@ public class LessonActivity extends Activity {
         fbSlot.removeAllViews();
         fbSlot.addView(Ui.feedback(this,
                 (ok ? "✓ 答对了！" : "✗ 正确答案：" + ans) + (exp.length() > 0 ? "\n\n解析：" + exp : ""), ok));
+        addAiExplainButton(fbSlot);
         addContinue();
     }
 

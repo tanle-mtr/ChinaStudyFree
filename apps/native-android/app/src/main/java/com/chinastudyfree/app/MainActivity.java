@@ -18,6 +18,22 @@ import java.util.List;
 public class MainActivity extends BaseActivity {
 
     private static final String[] STAGE_NAMES = {"小学", "初中", "高中", "大学"};
+    private static final int REQ_ONBOARDING = 1001;
+
+    @Override
+    protected void onCreate(android.os.Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // 首次启动先走引导（赞助 → 学段 → 教材版本 → AI 配置），可全部跳过
+        if (!P.isOnboardingDone()) {
+            startActivityForResult(new Intent(this, OnboardingActivity.class), REQ_ONBOARDING);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_ONBOARDING) rebuild(); // 引导写完学段/AI 配置后刷新首页
+    }
 
     @Override
     protected String activeNav() { return "home"; }

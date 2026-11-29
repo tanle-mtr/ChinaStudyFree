@@ -1,0 +1,288 @@
+package com.chinastudyfree.app;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * 首次启动引导（v3.2）：
+ *   Step 1 赞助（微信二维码，强调完全自愿、不影响功能）
+ *   Step 2 学段选择（小学 / 初中 / 高中 / 大学）
+ *   Step 3 教材版本偏好（按学段列主流出版社，可选默认）
+ *   Step 4 AI 配置（Kilo Gateway 匿名免费 / OpenCode / 自定义 Key / 暂不配置）
+ * 全部纯原生控件，零依赖。任何一步都可跳过，不配置 AI 时应用 100% 离线可用。
+ */
+public class OnboardingActivity extends Activity {
+
+    private static final int STEP_SPONSOR = 0, STEP_STAGE = 1, STEP_VERSION = 2, STEP_AI = 3;
+    private int step = STEP_SPONSOR;
+    private LinearLayout root;
+    private Progress P;
+    private String pickedStage = "primary";
+
+    private static final String[] STAGES = {"primary", "middle", "high", "college"};
+    private static final String[] STAGE_LABELS = {"小学", "初中", "高中", "大学"};
+    private static final String[] STAGE_DESC = {"一年级 ~ 六年级", "七年级 ~ 九年级", "高一 ~ 高三", "大学通识与专业课"};
+
+    /** 每个学段的常见出版社（与 core/publishers.ts 对齐）；第一项为默认 */
+    private static final String[][] PUBLISHERS = {
+        {"人教版 / 统编版（默认）", "北师大版", "苏教版", "沪教版", "外研版", "译林版"},
+        {"人教版 / 统编版（默认）", "北师大版", "外研版", "沪教版", "译林版"},
+        {"人教版（默认）", "北师大版", "外研版", "沪教版"},
+        {"大学（教材按课程组织，无需选版本）"},
+    };
+    private static final String[][] PUBLISHER_IDS = {
+        {"", "beishida", "sujiao", "hujiao", "waiyanshe", "yilin"},
+        {"", "beishida", "waiyanshe", "hujiao", "yilin"},
+        {"", "beishida", "waiyanshe", "hujiao"},
+        {""},
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        P = Progress.get(this);
+        pickedStage = P.getLastStage().isEmpty() ? "primary" : P.getLastStage();
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.color(this, R.color.bgSoft));
+        setContentView(root);
+        render();
+    }
+
+    private void render() {
+        root.removeAllViews();
+        root.addView(header());
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 20));
+        body.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(body);
+
+        switch (step) {
+            case STEP_SPONSOR: renderSponsor(body); break;
+            case STEP_STAGE: renderStage(body); break;
+            case STEP_VERSION: renderVersion(body); break;
+            case STEP_AI: renderAi(body); break;
+        }
+        root.addView(footer());
+    }
+
+    private View header() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Ui.color(this, R.color.card));
+        bar.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+        TextView t = Ui.tv(this, "欢迎使用聪聪学堂", 18, R.color.ink, true);
+        t.setLayoutParams(Ui.lpWeight(1f));
+        bar.addView(t);
+        TextView stepText = Ui.tv(this, (step + 1) + " / 4", 13, R.color.inkLight, false);
+        bar.addView(stepText);
+        return bar;
+    }
+
+    private View footer() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Ui.color(this, R.color.card));
+        bar.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 18), Ui.dp(this, 12));
+        TextView skip = Ui.ghostButton(this, step == STEP_AI ? "暂不配置" : "跳过", R.color.wolf);
+        skip.setLayoutParams(Ui.lpWeight(1f));
+        skip.setOnClickListener(v -> {
+            if (step == STEP_AI) finishOnboarding("none", "", "", "kilo-auto/free");
+            else { step++; render(); }
+        });
+        bar.addView(skip);
+        bar.addView(Ui.hgap(this, 10));
+        TextView next = Ui.button(this, step == STEP_AI ? "完成" : "下一步",
+                R.color.primary, R.color.primaryDark, R.color.card, 16);
+        next.setLayoutParams(Ui.lpWeight(1f));
+        next.setOnClickListener(v -> onNext());
+        bar.addView(next);
+        return bar;
+    }
+
+    private void onNext() {
+        switch (step) {
+            case STEP_SPONSOR: step = STEP_STAGE; break;
+            case STEP_STAGE: step = STEP_VERSION; break;
+            case STEP_VERSION: step = STEP_AI; break;
+            case STEP_AI:
+                String base = urlEdit == null ? "" : urlEdit.getText().toString().trim();
+                String key = keyEdit == null ? "" : keyEdit.getText().toString().trim();
+                if ("kilo".equals(aiChoice) && base.isEmpty()) base = "https://api.kilo.ai/api/gateway";
+                if ("opencode".equals(aiChoice) && base.isEmpty()) base = "https://opencode.ai/zen/v1";
+                String model = "kilo".equals(aiChoice) ? "kilo-auto/free"
+                        : "opencode".equals(aiChoice) ? "deepseek-v4.1-flash-free" : "";
+                finishOnboarding(aiChoice, base, key, model);
+                return; // finishOnboarding 会 finish，不再 render
+        }
+        render();
+    }
+
+    private void finishOnboarding(String provider, String baseUrl, String key, String model) {
+        P.setAiConfig(provider, baseUrl, key, model);
+        P.setSelectedStage(pickedStage);
+        P.setOnboardingDone(true);
+        setResult(RESULT_OK);
+        finish();
+    }
+
+    // ================= Step 1: 赞助 =================
+    private void renderSponsor(LinearLayout body) {
+        LinearLayout card = Ui.card(this, R.color.card, 18);
+        TextView title = Ui.tv(this, "💛 请聪聪喝杯咖啡 ☕", 19, R.color.ink, true);
+        title.setGravity(Gravity.CENTER);
+        card.addView(title);
+        card.addView(Ui.gap(this, 10));
+
+        TextView desc = centered("聪聪学堂是完全免费、无广告、无内购的公益项目。\n"
+                + "如果它对孩子的学习有帮助，欢迎自愿打赏 —— "
+                + "打赏不影响任何功能，不设任何付费门槛。", 14, R.color.inkLight, false);
+        card.addView(desc);
+        card.addView(Ui.gap(this, 12));
+
+        ImageView qr = new ImageView(this);
+        qr.setImageResource(R.drawable.donate_wechat_qr);
+        qr.setAdjustViewBounds(true);
+        qr.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int qrW = Ui.dp(this, 210), qrh = Ui.dp(this, 286);
+        LinearLayout.LayoutParams qrlp = new LinearLayout.LayoutParams(qrW, qrh);
+        qrlp.gravity = Gravity.CENTER;
+        qr.setLayoutParams(qrlp);
+        card.addView(qr);
+
+        TextView tip = centered("微信扫码 · 自愿打赏 · 感谢每一份心意 ❤️", 13, R.color.brandDark, true);
+        card.addView(Ui.gap(this, 8));
+        card.addView(tip);
+        body.addView(card);
+    }
+
+    // ================= Step 2: 学段 =================
+    private void renderStage(LinearLayout body) {
+        body.addView(Ui.section(this, "你的孩子现在读哪个学段？"));
+        body.addView(Ui.gap(this, 4));
+        TextView hint = Ui.tv(this, "选好后首页会优先推荐对应教材，随时可以再换。", 13, R.color.inkLight, false);
+        body.addView(hint);
+        body.addView(Ui.gap(this, 12));
+        for (int i = 0; i < STAGES.length; i++) {
+            final String id = STAGES[i];
+            LinearLayout card = Ui.card(this, R.color.card, 14);
+            card.setBackground(Ui.roundStroke(Ui.color(this, R.color.card),
+                    Ui.color(this, id.equals(pickedStage) ? R.color.primary : R.color.line),
+                    Ui.dp(this, id.equals(pickedStage) ? 3 : 2), Ui.dp(this, 14)));
+            card.addView(Ui.tv(this, (id.equals(pickedStage) ? "✓ " : "") + STAGE_LABELS[i], 18, R.color.ink, true));
+            card.addView(Ui.gap(this, 4));
+            card.addView(Ui.tv(this, STAGE_DESC[i], 13, R.color.inkLight, false));
+            card.setOnClickListener(v -> { pickedStage = id; render(); });
+            body.addView(card);
+        }
+    }
+
+    // ================= Step 3: 教材版本 =================
+    private void renderVersion(LinearLayout body) {
+        body.addView(Ui.section(this, "常用教材版本（可跳过）"));
+        TextView hint = Ui.tv(this, "同一学科可能有多个出版社版本，这里先选常用的，之后在教材中心也能随时切换。",
+                13, R.color.inkLight, false);
+        body.addView(hint);
+        body.addView(Ui.gap(this, 12));
+        int idx = stageIndex(pickedStage);
+        String[] labels = PUBLISHERS[idx];
+        String[] ids = PUBLISHER_IDS[idx];
+        for (int i = 0; i < labels.length; i++) {
+            final String pid = ids[i];
+            String subject = "default";
+            boolean chosen = pid.equals(P.getSubjectVersion(pickedStage, subject));
+            LinearLayout card = Ui.card(this, R.color.card, 12);
+            card.setBackground(Ui.roundStroke(Ui.color(this, R.color.card),
+                    Ui.color(this, chosen || (pid.isEmpty() && P.getSubjectVersion(pickedStage, subject).isEmpty())
+                            ? R.color.primary : R.color.line),
+                    Ui.dp(this, 2), Ui.dp(this, 12)));
+            card.addView(Ui.tv(this, (i == 0 ? "🏫 " : "📖 ") + labels[i], 15, R.color.ink, true));
+            card.setOnClickListener(v -> { P.setSubjectVersion(pickedStage, subject, pid); render(); });
+            body.addView(card);
+        }
+    }
+
+    // ================= Step 4: AI 配置 =================
+    private EditText keyEdit, urlEdit;
+    private String aiChoice = "kilo";
+
+    /** 当前选择对应的默认网关地址 */
+    private static String defaultBase(String provider) {
+        if ("kilo".equals(provider)) return "https://api.kilo.ai/api/gateway";
+        if ("opencode".equals(provider)) return "https://opencode.ai/zen/v1";
+        return "";
+    }
+
+    private void renderAi(LinearLayout body) {
+        body.addView(Ui.section(this, "AI 问答（可选）"));
+        TextView hint = Ui.tv(this, "配置后可用 AI 出题/讲解；不配置也能正常使用全部离线课程。",
+                13, R.color.inkLight, false);
+        body.addView(hint);
+        body.addView(Ui.gap(this, 12));
+
+        addAiOption(body, "kilo", "Kilo Gateway · 匿名免费（推荐）",
+                "无需账号和 Key，免费模型 kilo-auto/free，约 200 次/小时/IP");
+        addAiOption(body, "opencode", "OpenCode Zen · 免费模型",
+                "使用 opencode.ai/zen/v1 的 -free 模型（部分模型有客户端限制）");
+        addAiOption(body, "custom", "自定义网关 / 自有 Key",
+                "OpenAI 兼容接口，填 baseURL 与 Key");
+        addAiOption(body, "none", "暂不配置", "保持 100% 离线，不影响任何学习功能");
+
+        body.addView(Ui.gap(this, 8));
+        urlEdit = new EditText(this);
+        urlEdit.setHint("baseURL（自定义时填写）");
+        String savedBase = P.getAiBaseUrl();
+        urlEdit.setText(savedBase.isEmpty() ? defaultBase(aiChoice) : savedBase);
+        urlEdit.setTextSize(15);
+        body.addView(urlEdit);
+        keyEdit = new EditText(this);
+        keyEdit.setHint("API Key（Kilo 匿名免费可留空）");
+        keyEdit.setText(P.getAiKey());
+        keyEdit.setTextSize(15);
+        body.addView(keyEdit);
+    }
+
+    private void addAiOption(LinearLayout body, final String id, String title, String desc) {
+        LinearLayout card = Ui.card(this, R.color.card, 12);
+        card.setBackground(Ui.roundStroke(Ui.color(this, R.color.card),
+                Ui.color(this, id.equals(aiChoice) ? R.color.primary : R.color.line),
+                Ui.dp(this, 2), Ui.dp(this, 12)));
+        card.addView(Ui.tv(this, (id.equals(aiChoice) ? "● " : "○ ") + title, 15, R.color.ink, true));
+        card.addView(Ui.gap(this, 2));
+        card.addView(Ui.tv(this, desc, 12, R.color.inkLight, false));
+        card.setOnClickListener(v -> {
+            aiChoice = id;
+            String base = urlEdit == null ? "" : urlEdit.getText().toString().trim();
+            String key = keyEdit == null ? "" : keyEdit.getText().toString().trim();
+            if (base.isEmpty() || base.equals(defaultBase(aiChoice))) base = defaultBase(id);
+            render();
+            urlEdit.setText(base);
+            keyEdit.setText(key);
+        });
+        body.addView(card);
+    }
+
+    private int stageIndex(String stage) {
+        for (int i = 0; i < STAGES.length; i++) if (STAGES[i].equals(stage)) return i;
+        return 0;
+    }
+
+    private TextView centered(String s, float sp, int colorRes, boolean bold) {
+        TextView t = Ui.tv(this, s, sp, colorRes, bold);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+}

@@ -1,5 +1,6 @@
 package com.chinastudyfree.app;
 
+import android.content.Intent;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -45,6 +46,15 @@ public class SettingsActivity extends BaseActivity {
         c.addView(goalCard);
 
         c.addView(Ui.gap(this, 14));
+        TextView onboarding = Ui.button(this, "重新查看引导（学段 / 教材版本 / AI 配置）",
+                R.color.secondary, R.color.secondaryDark, R.color.card, 15);
+        onboarding.setOnClickListener(v -> {
+            if (isFinishing() || isDestroyed()) return;
+            startActivity(new Intent(this, OnboardingActivity.class));
+        });
+        c.addView(onboarding);
+
+        c.addView(Ui.gap(this, 10));
         TextView reset = Ui.button(this, "重置全部进度", R.color.cardinal, R.color.dangerDark, R.color.card, 15);
         reset.setOnClickListener(v -> confirmReset());
         c.addView(reset);

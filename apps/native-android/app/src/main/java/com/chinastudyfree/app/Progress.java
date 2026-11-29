@@ -149,6 +149,12 @@ public class Progress {
         safePut("leagueSalt", ""); safePut("leagueTier", "bronze"); safePut("leagueWeekKey", "");
         safePut("lastDailyRewardDate", ""); safePut("muted", false); safePut("autoNarrate", true);
         safePut("reviewedEver", false); safePut("purchases", 0);
+        // 首次启动引导（v3.2）：赞助页 → 学段 → 教材版本 → AI 配置
+        safePut("onboardingDone", false);
+        safePut("aiProvider", "kilo");       // kilo / opencode / custom / none
+        safePut("aiBaseUrl", "");            // 自定义网关时填写
+        safePut("aiKey", "");                // 自定义 Key（Kilo 匿名免费可留空）
+        safePut("aiModel", "kilo-auto/free");
         safePut("completedLessons", new JSONObject());
         safePut("mistakesBank", new JSONArray());
         safePut("xpHistory", new JSONObject());
@@ -720,6 +726,33 @@ public class Progress {
     }
     public String getActiveLessonId() { return gs("activeLessonId", ""); }
     public String getActiveLessonTitle() { return gs("activeLessonTitle", ""); }
+
+    // ===== 首次引导 / AI 配置（v3.2）=====
+    public boolean isOnboardingDone() { return gb("onboardingDone", false); }
+    public void setOnboardingDone(boolean v) { safePut("onboardingDone", v); save(); }
+    public String getAiProvider() { return gs("aiProvider", "kilo"); }
+    public String getAiBaseUrl() { return gs("aiBaseUrl", ""); }
+    public String getAiKey() { return gs("aiKey", ""); }
+    public String getAiModel() { return gs("aiModel", "kilo-auto/free"); }
+    public void setAiConfig(String provider, String baseUrl, String key, String model) {
+        safePut("aiProvider", provider == null ? "none" : provider);
+        safePut("aiBaseUrl", baseUrl == null ? "" : baseUrl);
+        safePut("aiKey", key == null ? "" : key);
+        safePut("aiModel", model == null || model.isEmpty() ? "kilo-auto/free" : model);
+        save();
+    }
+    /** 教材版本偏好：key = stage + ":" + subject → publisher id */
+    public String getSubjectVersion(String stage, String subject) {
+        return gj("subjectVersions").optString(stage + ":" + subject, "");
+    }
+    public void setSubjectVersion(String stage, String subject, String publisherId) {
+        JSONObject v = gj("subjectVersions");
+        try {
+            if (publisherId == null || publisherId.isEmpty()) v.remove(stage + ":" + subject);
+            else v.put(stage + ":" + subject, publisherId);
+        } catch (JSONException ignore) {}
+        safePut("subjectVersions", v); save();
+    }
     /** 红心回满还需秒数；已满返回 0 */
     public int heartRegenRemaining() {
         if (getHearts() >= MAX_HEARTS) return 0;
