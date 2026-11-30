@@ -192,7 +192,7 @@ public class Progress {
         saveScheduled = true;
         saveHandler.postDelayed(() -> {
             saveScheduled = false;
-            saveMerged();
+            save(); // 真正落盘；原先递归调用 saveMerged() 只会无限重排、永不写入
         }, 300);
     }
 
@@ -201,7 +201,7 @@ public class Progress {
         if (!saveScheduled) return;
         saveScheduled = false;
         saveHandler.removeCallbacksAndMessages(null);
-        saveMerged();
+        save(); // 直接写，不能走 saveMerged()（否则又排一个 300ms 延迟）
     }
 
     private int gi(String k, int def) { return m.optInt(k, def); }

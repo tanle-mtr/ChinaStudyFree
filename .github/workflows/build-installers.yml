@@ -323,3 +323,52 @@ jobs:
           name: docker-image-tar
           path: china-study-free-docker.tar
           retention-days: 30
+
+  # ───────────────────────── 发布资产到 GitHub Release（仅 tag 推送）─────────────────────────
+  # 上面的 job 只把安装包上传到 Actions Artifacts（需登录下载），这一步在推送 v* tag 时
+  # 自动把资产挂到同名 Release，让用户直接点链接下载。资产名统一 ASCII（GitHub 会剥离
+  # 非 ASCII 文件名）。workflow_dispatch 手动触发不发 Release，避免误发。
+  publish:
+    name: 发布资产到 Release
+    # always()：个别可选 job（iOS 无签名 / Linux 依赖缺失）失败时，仍发布会成功的资产
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    needs: [web, desktop-windows, desktop-linux, android, ios, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: 下载全部构建产物
+        uses: actions/download-artifact@v7
+        continue-on-error: true # 某个可选 job 失败时该 artifact 不存在，不影响其余资产
+        with:
+          path: staging
+      - name: 整理为 ASCII 资产名并上传到 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          OUT="release-assets"
+          mkdir -p "$OUT"
+
+          # Actions Artifacts 会把每个 artifact 拆到同名子目录，逐个拷出并改名
+          cp staging/windows-installers/*.exe "$OUT/ChinaStudyFree-Desktop-${VER}-x64.exe" 2>/dev/null || true
+          cp staging/windows-installers/*.msi "$OUT/ChinaStudyFree-Desktop-${VER}-x64.msi" 2>/dev/null || true
+          cp staging/linux-installers/*.AppImage "$OUT/ChinaStudyFree-Desktop-${VER}-x64.AppImage" 2>/dev/null || true
+          cp staging/linux-installers/*.deb "$OUT/ChinaStudyFree-Desktop-${VER}-x64.deb" 2>/dev/null || true
+          cp staging/android-installers/*.apk "$OUT/ChinaStudyFree-Android-native-${VER}.apk" 2>/dev/null || true
+          cp staging/ios-ipa/*.ipa "$OUT/ChinaStudyFree-iOS-${VER}-unsigned.ipa" 2>/dev/null || true
+          cp staging/docker-image-tar/*.tar "$OUT/ChinaStudyFree-Docker-${VER}.tar" 2>/dev/null || true
+
+          echo "待发布资产（$(find "$OUT" -type f | wc -l) 个）："
+          ls -lh "$OUT"
+
+          # Release 不存在则先建（gh release create 会同时推 tag，这里 tag 已存在，故用 --verify-tag）
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
+          fi
+          # --clobber 保证重跑 tag 时覆盖同名资产，不产生重复
+          gh release upload "$TAG" "$OUT"/* --clobber
+          echo "资产已发布到 https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"

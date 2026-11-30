@@ -14,6 +14,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -79,7 +80,9 @@ public final class MirrorDownloader {
     public static void pickFastest(final String originUrl, final SpeedCallback cb) {
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            final List<Result> results = new ArrayList<>();
+            // 7 个测速线程并发写入；8s 超时后主线程还会 sort，必须用线程安全集合，
+            // 否则 ArrayList 扩容时并发 add 会丢结果甚至数组越界。
+            final List<Result> results = new CopyOnWriteArrayList<>();
             CountDownLatch latch = new CountDownLatch(MIRRORS.length);
             for (final String prefix : MIRRORS) {
                 new Thread(() -> {

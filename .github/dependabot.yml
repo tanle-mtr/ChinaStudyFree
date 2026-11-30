@@ -55,6 +55,11 @@ updates:
       - dependency-name: "express"
         update-types:
           - "version-update:semver-major"
+      # TS 7 能装上，但 typescript-eslint 8.74 的 peer 上限是 <6.1.0，
+      # 升上去 ESLint 直接起不来；待 typescript-eslint 支持后再人工放开。
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
 
   # ── GitHub Actions ───────────────────────────────────────────────────
   - package-ecosystem: "github-actions"

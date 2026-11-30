@@ -2,6 +2,33 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.5.0] — 2026-11-30
+
+**三端功能对齐**：把安卓端的离线语音包与检查更新补齐到 Web / 桌面 / iOS。
+
+### 新增
+- **Web / 桌面个人中心**：离线语音包卡片（GitHub API 解析 latest 资产 → 原站+镜像并发测速 → 浏览器原生 `DecompressionStream` 解压 → 写入 Service Worker 的 `/audio/` 缓存；CORS 受限时可从本地 zip 安装）与检查更新卡片（`lib/update.ts` 按 `major.minor.patch` 比较 latest Release）。
+- **iOS 交付端**：Capacitor `webDir` 从旧 `apps/lite/dist` 切到 `apps/web/out`，与 Web/桌面同源；CI iOS job 同步改用 `build:web`。
+- **CI 自动发布**：`build-installers.yml` 新增 publish job，推送 `v*` tag 时把各平台资产以 ASCII 名自动挂到同名 Release（原有手工上传仍可用）。
+
+### 变更
+- 安卓升级 `versionCode 16 / versionName 3.5.0`，避免检查更新循环提示。
+- 桌面 CI job 先建 `apps/desktop/src-tauri/bin/`，修复干净 checkout 下 Tauri 报 `resource path 'bin' doesn't exist`。
+- CI 依赖安装去掉 `--ignore-scripts`（esbuild / rollup 的 postinstall 负责链接平台二进制）；`npm audit` 改为真门禁；dependabot 忽略 TypeScript 主版本（TS 7 不被 typescript-eslint 支持）。
+- README / 文档站数据规模更正为实际扫描值 **3412 课 / 13450 题**；构建命令与安装包清单对齐 v3.5.0 产物。
+
+## [3.4.0] — 2026-11-30
+
+**先教学后答题 + 离线语音包修复**。
+
+### 新增
+- Web 与安卓端每节小课先展示教学卡（核心概念 / 规律公式 / 易错点 / 小贴士），翻完才进入第一题；教学覆盖率 38.6% → **100%**（3412/3412 课）。教学卡 emoji 改为自绘矢量图标。
+- 设置页「检查更新」：查询 GitHub latest Release，命中新包后经原站/镜像测速，用系统下载器后台下载 APK（不申请安装权限）。
+- 文档站新增「下载安装包」「赞助项目」页面；全站按钮与页面切换加过渡动画（尊重 `prefers-reduced-motion`）；GitHub 仓库 homepage 指向文档站。
+
+### 修复
+- 离线语音包死链：下载地址改为 GitHub 永久链接 `releases/latest/download/...`（原写死 v3.2.0 但那个 Release 从未上传资产）；用免费 EdgeTTS 生成 491 条音频（5.1 MB）并发布；镜像扩到 7 个，探测改用 Range GET 识别伪装 200 的错误页。
+
 ## [3.3.0] — 2026-11-29
 
 **新增存储与缓存管理**，并完成 GitHub 主分支保护与仓库治理，同时做了体积与内存优化。
@@ -104,6 +131,6 @@
 - 历史阅读进度双端失配（统一 `reading:{kind}:{rawId}` 规范 key 空间）。
 - 备份导入「导出→导入」可重复领宝石 / 补心（claimedQuests / lastReviewHeartDate / 今日 XP 从 xpHistory 复原）。
 
-> 数据规模（本版）：**148 本教材 / 2820 节课程 / 7946 道题**。
+> 数据规模（本版，历史值）：148 本教材 / 2820 节课程 / 7946 道题。当前实际规模见文件顶部 3.5.0 条目或 README。
 
 [0.1.0]: https://github.com/tanle-mtr/ChinaStudyFree/releases/tag/v0.1.0

@@ -23,7 +23,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --ignore-scripts
+      # 不能用 --ignore-scripts：esbuild / rollup 的 postinstall 负责链接平台二进制，
+      # 跳过会让 Linux runner 上偶发 "Cannot find module @esbuild/linux-x64"。
+      - run: npm ci
       - name: 生成前端数据（output/ → public/data，类型检查/lint 依赖）
         run: npm run build:data
       - name: 核心单元测试（@cstf/core，黄金向量锁死 Web/iOS 双端一致）
@@ -42,7 +44,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci
       - name: 生成前端数据（output/ → public/data）
         run: npm run build:data
       - name: 校验题目三定律（答案∈选项 / 无重复选项 / 判断合法）
@@ -51,14 +53,14 @@ jobs:
   audit:
     name: 依赖安全审计
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci
+      # 当前 0 漏洞（lock 内 5 条 overrides 兜底）；作为真门禁，不再 continue-on-error。
       - run: npm audit --audit-level=high
 
   secret-scan:

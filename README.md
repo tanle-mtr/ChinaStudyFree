@@ -110,12 +110,12 @@ npm run build:data
 npm run sync:textbooks
 
 # 2.5) 生成互动课程内容（默认版本 + 多版本 + 覆盖缺口，增量+覆盖写，勿通配删除 output/）
-npm run gen:content# = gen-stage-content.mjs（默认版本 40 本）
+npm run gen:content    # = gen-stage-content.mjs（默认版本 40 本）
                                # + gen-version-content.mjs（多版本 10 本）
                                # + gen-coverage-content.mjs（覆盖缺口 54 本）
 npm run gen:version         # 只跑多版本生成器
 npm run gen:coverage        # 只跑覆盖缺口生成器
-npm run validate:quizzes    # 校验全部题目：答案∈选项 / 无重复选项 / 判断题答案合法（约 1.57 万道）
+npm run validate:quizzes    # 校验全部题目：答案∈选项 / 无重复选项 / 判断题答案合法（13450 道）
 npm run coverage            # 教材覆盖矩阵报告（学段 × 年级 × 学科 + 出版社明细）
 
 # 3) 前端开发
@@ -143,26 +143,25 @@ npm run dev:server          # http://localhost:8787
 | 桌面 (Tauri) | `cd apps/desktop && npm i && npx tauri build` | exe + **Windows 安装包**（NSIS `*_x64-setup.exe` + MSI）→ `release/windows/` |
 | 桌面便携包 | `bash scripts/package-desktop.sh` | `release/desktop/`（exe + 内嵌 Node + 服务端 + 启动脚本 + 说明） |
 | 仅重打包安装器（不重编译） | `cd apps/desktop && npx tauri bundle -b nsis,msi` | 同上（复用已编译的 exe） |
-| 安卓 (Capacitor) | `cd apps/mobile && npx cap sync android && cd android && ./gradlew assembleRelease bundleRelease` | **签名 APK + AAB** → `release/android/` |
-| iOS (Capacitor) | `npx cap add ios && npx cap sync && npx cap build ios` | IPA（需 macOS + Xcode + 签名；CI 可产未签名 IPA） |
+| 安卓（纯原生 v3） | `cd apps/native-android && JAVA_HOME=<JDK21> ./gradlew assembleRelease` | **签名 APK**（约 1.7 MB）→ `app/build/outputs/apk/release/`，拷到 `release/android/`；JDK **21** 必需（JDK 25 编不过） |
+| iOS（Capacitor） | `npm run build:web && cd apps/mobile && npx cap sync ios`，再在 Xcode 归档 | IPA（需 macOS + Xcode + 签名；CI 可产未签名 IPA） |
 | 离线包 / Docker | `bash scripts/package-offline.sh` / `docker compose -f docker/docker-compose.yml up --build` | `offline-bundle/` / 容器 `:8787` 提供站点 + AI 后端 |
 | 全平台一键（GitHub Actions） | 推送 tag 或手动触发 `.github/workflows/build-installers.yml` | Windows 安装包 / 安卓 APK+AAB / iOS 未签名 IPA / Linux AppImage+deb / Docker 镜像 tar |
 
 ### 各平台安装包产物一览
 
-| 平台 | 安装包 | 说明 |
+| 平台 | 安装包（latest = v3.5.0） | 说明 |
 | --- | --- | --- |
-| Windows | `release/windows/聪聪学堂-安装程序-0.1.0-x64.exe`（56.4 MB） | NSIS 安装向导：开始菜单 / 桌面快捷方式 / 应用卸载项，安装模式可选仅当前用户或全机；装完即离线可用（已实测静默安装 → 运行 → 卸载零残留） |
-| Windows | `release/windows/聪聪学堂-安装程序-0.1.0-x64.msi`（90.0 MB） | MSI 包（WiX，zh-CN），供组策略 / 企业批量分发 |
-| Windows | `release/windows/聪聪学堂-便携版-0.1.0.zip`（109.0 MB） | 免安装绿色版压缩包（解压即用，含 `web/out` 静态站） |
-| Android | `release/android/聪聪学堂-安卓-release.apk`（43.5 MB） | 发布签名（v1+v2 已校验），可侧载分发 |
-| Android | `release/android/聪聪学堂-安卓-release.aab`（43.4 MB） | App Bundle，用于上架应用商店 |
-| Android | `release/android/聪聪学堂-安卓-debug.apk`（47.6 MB） | 调试包（与 release 签名不同，需先卸载） |
-| iOS / Linux / Docker | 由 CI 工作流产出 | 本机无 macOS / Docker 守护进程，见 `.github/workflows/build-installers.yml` |
+| Windows | `ChinaStudyFree-Desktop-v3.5.0-x64.exe`（59 MB） | NSIS 安装向导：开始菜单 / 桌面快捷方式 / 卸载项；装完即离线可用 |
+| Windows | `ChinaStudyFree-Desktop-v3.5.0-x64.msi`（89 MB） | MSI 包（WiX，zh-CN），供组策略 / 企业批量分发 |
+| Windows | `ChinaStudyFree-Portable-0.1.0.zip`（109 MB） | 免安装绿色版（解压即用，含静态站与内嵌 Node） |
+| Android | `ChinaStudyFree-Android-native-v3.5.0.apk`（1.7 MB） | **纯原生**发布签名（v1+v2 已校验），可侧载；仅申请 `INTERNET` |
+| Android | `ChinaStudyFree-Offline-TTS.zip`（5.1 MB） | 491 段离线朗读音频，装好后断网也能听 |
+| iOS / Linux / Docker | 由 CI 工作流产出（Artifacts + tag 时自动挂到 Release） | 本机无 macOS / Docker 守护进程，见 `.github/workflows/build-installers.yml` |
 
 > 📥 **不想自己构建？** 直接到 [Releases 页面](https://github.com/tanle-mtr/ChinaStudyFree/releases)下载已构建好的安装包 / 便携版 / 安卓 APK / 离线部署包（附 SHA256 校验和）。注意：GitHub 会去除资产文件名中的非 ASCII 字符，故发行资产使用英文名（`ChinaStudyFree-*`），产品名称仍为「聪聪学堂」。
 
-> ⚠️ 安卓发布签名使用仓库内的**演示密钥**（`apps/mobile/android/keystore/` + `keystore.properties`），正式上架请替换为你自己的私钥并妥善备份。
+> ⚠️ 安卓发布签名使用仓库内的**演示密钥**（`apps/native-android/keystore/chinastudyfree-release.jks` + `apps/native-android/keystore.properties`），正式上架请替换为你自己的私钥并妥善备份。
 
 ### 桌面版系统托盘 ✅
 桌面版（Tauri v2 `tray-icon`）启动后常驻系统托盘：
@@ -291,7 +290,8 @@ npm run dev:server          # http://localhost:8787
 | 24 | **离线语音包 / 检查更新扩展到 Web + 桌面端** | ✅ 已验证：个人中心新增「离线语音包」卡片（GitHub API 解析资产 → 原站+镜像并发测速 → 原生 `DecompressionStream` 解压 zip → 写入 Service Worker 的 `/audio/` 缓存；CORS 不可用时可从本地 zip 安装）与「检查更新」卡片（`lib/update.ts` 比较 latest Release；桌面/手机跳转 Releases 下载安装包），与安卓同功能 |
 | 25 | iOS 端检查更新 + 离线语音包入口 | 🟡 代码就绪：iOS 交付端（Capacitor）`webDir` 从旧 `apps/lite/dist` 切到 `apps/web/out`，与 Web/桌面同源，两项功能在 IPA 中同样可用；CI iOS job 同步改用 `build:web`。另外在 `upstream` 原生工程补了 `UpdateManager.swift` 与设置页入口（该目录被 gitignore，不参与交付构建）。本机无 Xcode，IPA 需 macOS CI 验证 |
 
-> 当前数据规模：**148 本教材 / 2820 节课程 / 7946 道题**（小学 64 本 · 初中 50 本 · 高中 29 本 · 大学 5 本；其中多版本书 20 本）。
+> 当前数据规模：**148 本教材 / 3412 节课程 / 13450 道题**（小学 64 本 · 初中 50 本 · 高中 29 本 · 大学 5 本；其中多版本书 20 本）。
+> 数据以 `apps/web/public/data/books/` 实际扫描为准；`index.json` 的 `totalLessons`/`totalQuestions` 是旧值，不用于展示。
 
 ### 7.2 上游 `wuwangzhang1216/ChinaTextbookStudyFree` 未完成项 → 本次处理
 

@@ -19,8 +19,8 @@ packages/core/src/economy.ts    @tanle-mtr
 packages/core/src/backup.ts     @tanle-mtr
 packages/core/spec/             @tanle-mtr
 
-# iOS 镜像实现（须与 packages/core 逐字对齐）
-upstream/apps/mobile/ChinaTextbookStudy/Domain/  @tanle-mtr
+# iOS 原生工程（upstream/）被 .gitignore 忽略，不参与本仓库构建，CODEOWNERS 对它无效。
+# iOS 交付端现走 Capacitor + apps/web/out，与 Web/桌面同源，已在上面的核心路径覆盖。
 
 # ── 安全相关 ──
 apps/server/src/                @tanle-mtr

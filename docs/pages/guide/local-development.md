@@ -33,7 +33,7 @@ npm run gen:coverage   # 只跑覆盖缺口生成器
 npm run validate:quizzes
 ```
 
-校验全部约 1.57 万道题目的「三定律」（`scripts/validate-quizzes.mjs` 固化，CI 会跑）：
+校验源题库约 1.57 万道题目的「三定律」（`output/{subject}/quizzes/` 的 594 个文件，`scripts/validate-quizzes.mjs` 固化，CI 会跑）。这是**源题库口径**；App 内实际交付 13450 道（另有追加的 exam 课），两者统计范围不同：
 
 1. choice 的 `answer` 必须严格等于某个 `option`
 2. `options` 不得重复

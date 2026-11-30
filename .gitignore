@@ -13,7 +13,7 @@ data/
 # Server build
 apps/server/dist/
 
-# 全新静态前端产物（由 `npm run build:lite` 重建，3576 个 HTML / 30M）
+# 旧静态前端产物（apps/lite 已弃用，仅保留生成器供历史参考；iOS/安卓已不再使用）
 apps/lite/dist/
 
 # 环境变量

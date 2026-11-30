@@ -867,8 +867,12 @@ async function processTextbook(
     stage,
   };
 
-  const questionCount = allLessons.reduce((s, l) => s + l.questions.length, 0);
-  return { book, lessonCount: allLessons.length, questionCount };
+  // 统计口径必须包含 exam 挑战课：此前只算 allLessons，导致 index.json 的
+  // totalLessons/totalQuestions 滞后（2820/7946 vs 实际 3412/13450）。
+  // 这些课已经写进磁盘，统计漏算会误导任何读 index.json 的展示逻辑。
+  const countedLessons = [...allLessons, ...examLessons];
+  const questionCount = countedLessons.reduce((s, l) => s + l.questions.length, 0);
+  return { book, lessonCount: countedLessons.length, questionCount };
 }
 
 // ============================================================

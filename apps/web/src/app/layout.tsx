@@ -33,6 +33,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // 内容延伸到刘海/安全区，底部导航用 env(safe-area-inset-bottom) 内边距避开 Home 条
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#58CC02" },
     { media: "(prefers-color-scheme: dark)", color: "#131F24" },
