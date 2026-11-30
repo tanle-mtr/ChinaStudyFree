@@ -286,7 +286,7 @@ npm run dev:server          # http://localhost:8787
 | 19 | **多版本互动课程扩充** | ✅ 已完成：多版本从 10 本扩到 **20 本**，新增初中英语八上（沪教/外研/译林）、初中数学八上（北师大/浙教/苏教）、小学英语三下（沪教/外研/译林/北师大）、高中英语必修一（外研/北师大/译林） |
 | 20 | **学段只选一次**（不再每次点学习都重选） | ✅ 已完成：`ChangeGradeButton` 不再清 `selectedStage`；首页三级自愈 `selectedStage → lastStage → stageOfGrade(grade)`；store v15 新增 `lastStage` 兜底字段（迁移时还会从 `selectedGrade` 反推治愈老档）；`GradePicker` 提供显式「切换学段」入口 |
 | 21 | **先教学、后答题**（不再一进去就答题） | ✅ 已完成：Web 构建期用大纲 `description` + 题目解析为每节课补齐 `knowledge`（含单元挑战的复习卡），覆盖率 **38.6% → 100%**（3412/3412）；原生安卓修复 `prepare-data.mjs` 把对象写成 `"[object Object]"` 的缺陷，`LessonActivity` 新增逐屏教学卡（核心概念 / 规律 / 易错 / 小贴士），翻完才进入第一题 |
-| 22 | **离线语音包可下载**（原站死链 + 镜像全失效） | ✅ 已完成：根因是 Release 里**从未发布** `ChinaStudyFree-Offline-TTS.zip`（写死 v3.2.0）。现用 GitHub 永久链接 `releases/latest/download/...` 免写版本号；新增免费 EdgeTTS 批量脚本 `scripts/tts/generate-edge-audio.mjs`（零 Key，491 条精选音频，5.1MB）并已上传到 v3.3.0；下载器改用 Range GET 识别伪装 200、镜像扩到 7 个；`node scripts/check-tts-sources.mjs` 实测原站 + gh-proxy.com 可用 |
+| 22 | **离线语音包可下载**（原站死链 + 镜像全失效） | ✅ 已完成：根因是 Release 里**从未发布** `ChinaStudyFree-Offline-TTS.zip`（写死 v3.2.0）。现用 GitHub 永久链接 `releases/latest/download/...` 免写版本号；新增免费 EdgeTTS 批量脚本 `scripts/tts/generate-edge-audio.mjs`（零 Key，491 条精选音频，5.1MB）并已发布到 v3.4.0 Release；下载器改用 Range GET 识别伪装 200、镜像扩到 7 个；`node scripts/check-tts-sources.mjs` 实测原站 + gh-proxy.com 可用 |
 | 23 | **软件检查更新**（原站 / 镜像自动下载） | ✅ 已完成（安卓）：新增 `UpdateManager.java`，查 GitHub latest Release、按 major.minor.patch 比较版本；命中新包后用 `MirrorDownloader` 原站+镜像测速，系统 `DownloadManager` 后台下载 APK（不申请安装权限），设置页新增「检查更新」卡片，网络失败给 Releases 手动入口 |
 
 > 当前数据规模：**148 本教材 / 2820 节课程 / 7946 道题**（小学 64 本 · 初中 50 本 · 高中 29 本 · 大学 5 本；其中多版本书 20 本）。
