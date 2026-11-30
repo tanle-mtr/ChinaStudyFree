@@ -1,40 +1,50 @@
 /**
  * ChinaStudyFree 云端后端（Cloudflare Workers + D1）
  *
- * 两个待做后端能力的实现：
- *   1. 云端学习存档同步 —— 用户设一个「同步码」，多端上传/下载 BackupEnvelope v1；
- *   2. 班级学习报告 —— 老师建班拿班级码，聚合成员进度（只出统计，不暴露个人存档）。
+ * 身份体系（统一 identity_hash）：
+ *   1. GitHub OAuth（推荐）：登录 cookie → identity = SHA256("gh:" + github_id)
+ *      换设备只要登录同一 GitHub 账号，进度自动回来；
+ *   2. 匿名同步码（兼容/离线场景下仍可用）：identity = SHA256(同步码)。
  *
- * 设计原则：
- *   - 零账号、零门槛：同步码即身份，服务端只存 SHA-256 哈希，不明文存储；
- *   - 离线优先：所有接口都是可选的，未配置同步码时 App 完全离线可用；
- *   - 与 @cstf/core 的 BackupEnvelope v1 完全兼容（透传 JSON，不解析字段语义）；
- *   - 只做数据搬运与聚合，不做判定逻辑（判定仍在 core，双端一致）。
+ * API：
+ *   /api/health
+ *   /api/auth/github/start · /callback · /api/auth/me · /logout · /bind
+ *   /api/snapshot GET/POST/DELETE   —— 存档上传下载（自动同步的基础）
+ *   /api/class POST/join/mine/report —— 班级绑定与聚合报告
+ *
+ * 隐私：GitHub 只取公开 id/login/avatar，不申请 scope、不存 access_token；
+ *       会话用 HMAC 签名 cookie（HttpOnly + SameSite=Lax + Secure），30 天有效。
  */
 
-export interface Env {
-  DB: D1Database;
-}
+import {
+  type AuthEnv,
+  type Session,
+  githubAuthorizeUrl,
+  verifyStateAsync,
+  exchangeCode,
+  issueSession,
+  sessionFromRequest,
+  sessionCookie,
+  clearCookie,
+} from "./auth";
 
-const MAX_ENVELOPE_BYTES = 2 * 1024 * 1024; // 2 MB，足够 148 本教材的进度
+export type Env = AuthEnv;
+
+const MAX_ENVELOPE_BYTES = 2 * 1024 * 1024;
 const CODE_MIN = 6;
 const CODE_MAX = 64;
-
-// ============================================================
-// 工具
-// ============================================================
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Sync-Code, X-Class-Code",
+  "Access-Control-Allow-Headers": "Content-Type, X-Sync-Code",
   "Access-Control-Max-Age": "86400",
 };
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders },
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders, ...extraHeaders },
   });
 }
 
@@ -46,7 +56,7 @@ function now(): number {
   return Date.now();
 }
 
-async function hash(text: string): Promise<string> {
+async function sha256(text: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -56,20 +66,38 @@ function validCode(code: string | null): code is string {
     && /^[A-Za-z0-9_-]+$/.test(code);
 }
 
-/** 生成 6 位班级码（避免 0/O/1/I 混淆） */
 function makeClassCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   return [...bytes].map(b => alphabet[b % alphabet.length]).join("");
 }
 
-/** 只做结构性校验：字段语义由 @cstf/core 的 validateBackup 负责 */
 function looksLikeEnvelope(value: unknown): value is { schema: string; version: number; data: object } {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
   return v.schema === "cstf-backup"
     && typeof v.version === "number" && v.version > 0
     && !!v.data && typeof v.data === "object";
+}
+
+/**
+ * 统一身份解析：cookie（GitHub 登录）优先，否则退回 X-Sync-Code。
+ * 返回 null 表示未认证。
+ */
+async function identityOf(request: Request, env: Env): Promise<{ hash: string; kind: "github" | "code"; session?: Session } | null> {
+  const session = await sessionFromRequest(request, env);
+  if (session) {
+    return { hash: await sha256(`gh:${session.sub}`), kind: "github", session };
+  }
+  const code = request.headers.get("X-Sync-Code");
+  if (validCode(code)) return { hash: await sha256(code), kind: "code" };
+  return null;
+}
+
+async function requireIdentity(request: Request, env: Env): Promise<{ hash: string; kind: "github" | "code"; session?: Session }> {
+  const identity = await identityOf(request, env);
+  if (!identity) throw new Error("请先登录 GitHub，或设置 6-64 位的同步码");
+  return identity;
 }
 
 // ============================================================
@@ -83,59 +111,151 @@ export default {
     }
     const url = new URL(request.url);
     const path = url.pathname;
+    const origin = url.origin;
     try {
-      // 健康检查：无需任何参数
       if (path === "/api/health" && request.method === "GET") {
-        return json({ ok: true, service: "chinastudyfree-cloud", version: 1 });
+        return json({
+          ok: true,
+          service: "chinastudyfree-cloud",
+          version: 2,
+          auth: { githubConfigured: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.SESSION_SECRET) },
+        });
+      }
+
+      // ---- GitHub OAuth ----
+      if (path === "/api/auth/github/start" && request.method === "GET") {
+        if (!env.GITHUB_CLIENT_ID || !env.SESSION_SECRET) {
+          return fail("GitHub 登录尚未配置（缺少 Client ID / Session Secret）", 503);
+        }
+        return json({ ok: true, url: await githubAuthorizeUrl(env, origin) });
+      }
+      if (path === "/api/auth/github/callback" && request.method === "GET") {
+        return await githubCallback(request, env, origin);
+      }
+      if (path === "/api/auth/me" && request.method === "GET") {
+        const session = await sessionFromRequest(request, env);
+        if (!session) return json({ ok: true, loggedIn: false, user: null });
+        return json({
+          ok: true,
+          loggedIn: true,
+          user: { login: session.login, avatar: session.avatar, id: session.sub },
+        });
+      }
+      if (path === "/api/auth/logout" && request.method === "POST") {
+        return json({ ok: true }, 200, { "Set-Cookie": clearCookie() });
+      }
+      // 绑定：把匿名同步码的存档迁移到当前 GitHub 身份（不删除原档）
+      if (path === "/api/auth/bind" && request.method === "POST") {
+        return await bindCode(request, env);
       }
 
       // ---- 存档同步 ----
-      if (path === "/api/snapshot" && request.method === "GET") {
-        return await getSnapshot(request, env);
-      }
-      if (path === "/api/snapshot" && request.method === "POST") {
-        return await putSnapshot(request, env);
-      }
-      if (path === "/api/snapshot" && request.method === "DELETE") {
-        return await deleteSnapshot(request, env);
-      }
+      if (path === "/api/snapshot" && request.method === "GET") return await getSnapshot(request, env);
+      if (path === "/api/snapshot" && request.method === "POST") return await putSnapshot(request, env);
+      if (path === "/api/snapshot" && request.method === "DELETE") return await deleteSnapshot(request, env);
 
       // ---- 班级 ----
-      if (path === "/api/class" && request.method === "POST") {
-        return await createClass(request, env);
-      }
-      if (path === "/api/class/join" && request.method === "POST") {
-        return await joinClass(request, env);
-      }
-      if (path === "/api/class/report" && request.method === "GET") {
-        return await classReport(request, env);
-      }
-      if (path === "/api/class/mine" && request.method === "GET") {
-        return await myClasses(request, env);
-      }
+      if (path === "/api/class" && request.method === "POST") return await createClass(request, env);
+      if (path === "/api/class/join" && request.method === "POST") return await joinClass(request, env);
+      if (path === "/api/class/report" && request.method === "GET") return await classReport(request, env);
+      if (path === "/api/class/mine" && request.method === "GET") return await myClasses(request, env);
 
       return fail("未知接口", 404);
     } catch (e) {
       const message = e instanceof Error ? e.message : "服务器内部错误";
-      return fail(message, 500);
+      return fail(message, message.includes("请先登录") ? 401 : 500);
     }
   },
 };
+
+// ============================================================
+// GitHub OAuth callbacks
+// ============================================================
+
+async function githubCallback(request: Request, env: Env, origin: string): Promise<Response> {
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state") ?? "";
+  const error = url.searchParams.get("error");
+  // 前端地址：用回调请求同源的前端域名（默认文档站），可通过 ?front= 指定
+  const front = url.searchParams.get("front") || "https://chinastudy.tanle.cc.cd";
+
+  if (error || !code) {
+    return Response.redirect(`${front}/profile/?login=error&reason=${encodeURIComponent(error ?? "no_code")}`, 302);
+  }
+  if (!env.SESSION_SECRET || !(await verifyStateAsync(state, env.SESSION_SECRET))) {
+    return Response.redirect(`${front}/profile/?login=error&reason=bad_state`, 302);
+  }
+
+  try {
+    const user = await exchangeCode(code, env, origin);
+    const token = await issueSession(
+      { sub: String(user.id), login: user.login, avatar: user.avatar_url },
+      env.SESSION_SECRET,
+    );
+    // 记录公开资料（不存 token）
+    await env.DB.prepare(`
+      INSERT INTO github_users (github_id, login, avatar_url, first_seen, last_seen)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(github_id) DO UPDATE SET
+        login = excluded.login, avatar_url = excluded.avatar_url, last_seen = excluded.last_seen
+    `).bind(String(user.id), user.login, user.avatar_url, now(), now()).run();
+
+    const secure = new URL(front).protocol === "https:";
+    // Workers 的 Response.redirect 不接受自定义头，手动构造 302 才能带 Set-Cookie
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: `${front}/profile/?login=ok`,
+        "Set-Cookie": sessionCookie(token, secure),
+      },
+    });
+  } catch (e) {
+    const reason = encodeURIComponent(e instanceof Error ? e.message : "auth_failed").slice(0, 120);
+    return Response.redirect(`${front}/profile/?login=error&reason=${reason}`, 302);
+  }
+}
+
+async function bindCode(request: Request, env: Env): Promise<Response> {
+  const identity = await requireIdentity(request, env);
+  if (identity.kind !== "github") return fail("仅 GitHub 登录用户需要绑定同步码");
+  const body = await request.json().catch(() => ({})) as { code?: string };
+  if (!validCode(body.code ?? null)) return fail("同步码格式不合法（6-64 位字母数字）");
+  const sourceHash = await sha256(body.code!);
+  const source = await env.DB.prepare(
+    "SELECT envelope, updated_at, byte_size FROM snapshots WHERE identity_hash = ?",
+  ).bind(sourceHash).first<{ envelope: string; updated_at: number; byte_size: number }>();
+  if (!source) return fail("该同步码下没有云端存档", 404);
+
+  const target = await env.DB.prepare(
+    "SELECT updated_at FROM snapshots WHERE identity_hash = ?",
+  ).bind(identity.hash).first<{ updated_at: number }>();
+  // 原则：不覆盖更新的存档；只在目标不存在或目标更旧时迁移
+  if (target && target.updated_at >= source.updated_at) {
+    return json({ ok: true, migrated: false, reason: "当前 GitHub 账号的存档更新，已保留" });
+  }
+  await env.DB.prepare(`
+    INSERT INTO snapshots (identity_hash, envelope, updated_at, byte_size, created_at)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(identity_hash) DO UPDATE SET
+      envelope = excluded.envelope, updated_at = excluded.updated_at, byte_size = excluded.byte_size
+  `).bind(identity.hash, source.envelope, source.updated_at, source.byte_size, now()).run();
+  return json({ ok: true, migrated: true });
+}
 
 // ============================================================
 // 存档同步
 // ============================================================
 
 async function getSnapshot(request: Request, env: Env): Promise<Response> {
-  const code = request.headers.get("X-Sync-Code");
-  if (!validCode(code)) return fail("同步码格式不合法（6-64 位字母数字）");
-  const h = await hash(code);
+  const identity = await requireIdentity(request, env);
   const row = await env.DB.prepare(
-    "SELECT envelope, updated_at, byte_size FROM snapshots WHERE code_hash = ?",
-  ).bind(h).first<{ envelope: string; updated_at: number; byte_size: number }>();
+    "SELECT envelope, updated_at, byte_size FROM snapshots WHERE identity_hash = ?",
+  ).bind(identity.hash).first<{ envelope: string; updated_at: number; byte_size: number }>();
   if (!row) return fail("云端还没有存档", 404);
   return json({
     ok: true,
+    identity: identity.kind,
     envelope: JSON.parse(row.envelope),
     updatedAt: row.updated_at,
     byteSize: row.byte_size,
@@ -143,8 +263,7 @@ async function getSnapshot(request: Request, env: Env): Promise<Response> {
 }
 
 async function putSnapshot(request: Request, env: Env): Promise<Response> {
-  const code = request.headers.get("X-Sync-Code");
-  if (!validCode(code)) return fail("同步码格式不合法（6-64 位字母数字）");
+  const identity = await requireIdentity(request, env);
   const raw = await request.text();
   if (!raw || new TextEncoder().encode(raw).length > MAX_ENVELOPE_BYTES) {
     return fail("存档为空或超过 2 MB 上限");
@@ -153,37 +272,31 @@ async function putSnapshot(request: Request, env: Env): Promise<Response> {
   try { envelope = JSON.parse(raw); } catch { return fail("存档不是合法 JSON"); }
   if (!looksLikeEnvelope(envelope)) return fail("不是合法的 cstf-backup 信封");
 
-  const h = await hash(code);
   const ts = now();
   const url = new URL(request.url);
   const expected = Number(url.searchParams.get("expectedUpdatedAt") || 0);
-
-  // 乐观锁：传了 expectedUpdatedAt 时，云端更新者必须一致，防止旧档覆盖新档
   if (expected > 0) {
     const current = await env.DB.prepare(
-      "SELECT updated_at FROM snapshots WHERE code_hash = ?",
-    ).bind(h).first<{ updated_at: number }>();
+      "SELECT updated_at FROM snapshots WHERE identity_hash = ?",
+    ).bind(identity.hash).first<{ updated_at: number }>();
     if (current && current.updated_at !== expected) {
       return json({ ok: false, error: "云端存档已被其它设备更新，请先下载再上传", conflict: true }, 409);
     }
   }
 
   await env.DB.prepare(`
-    INSERT INTO snapshots (code_hash, envelope, updated_at, byte_size, created_at)
+    INSERT INTO snapshots (identity_hash, envelope, updated_at, byte_size, created_at)
     VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(code_hash) DO UPDATE SET
-      envelope = excluded.envelope,
-      updated_at = excluded.updated_at,
-      byte_size = excluded.byte_size
-  `).bind(h, JSON.stringify(envelope), ts, raw.length, ts).run();
+    ON CONFLICT(identity_hash) DO UPDATE SET
+      envelope = excluded.envelope, updated_at = excluded.updated_at, byte_size = excluded.byte_size
+  `).bind(identity.hash, JSON.stringify(envelope), ts, raw.length, ts).run();
 
-  return json({ ok: true, updatedAt: ts });
+  return json({ ok: true, identity: identity.kind, updatedAt: ts });
 }
 
 async function deleteSnapshot(request: Request, env: Env): Promise<Response> {
-  const code = request.headers.get("X-Sync-Code");
-  if (!validCode(code)) return fail("同步码格式不合法");
-  await env.DB.prepare("DELETE FROM snapshots WHERE code_hash = ?").bind(await hash(code)).run();
+  const identity = await requireIdentity(request, env);
+  await env.DB.prepare("DELETE FROM snapshots WHERE identity_hash = ?").bind(identity.hash).run();
   return json({ ok: true });
 }
 
@@ -192,36 +305,28 @@ async function deleteSnapshot(request: Request, env: Env): Promise<Response> {
 // ============================================================
 
 async function createClass(request: Request, env: Env): Promise<Response> {
-  const code = request.headers.get("X-Sync-Code");
-  if (!validCode(code)) return fail("需要先设置同步码才能建班");
+  const identity = await requireIdentity(request, env);
   const body = await request.json().catch(() => ({})) as { title?: string };
   const title = String(body.title ?? "").slice(0, 40);
-  const teacherHash = await hash(code);
-
-  // 生成不重复的班级码（最多试 5 次）
   let joinCode = "";
   for (let i = 0; i < 5; i++) {
     const candidate = makeClassCode();
-    const exists = await env.DB.prepare(
-      "SELECT 1 FROM classes WHERE join_code = ?",
-    ).bind(candidate).first();
+    const exists = await env.DB.prepare("SELECT 1 FROM classes WHERE join_code = ?").bind(candidate).first();
     if (!exists) { joinCode = candidate; break; }
   }
   if (!joinCode) return fail("班级码生成失败，请重试", 500);
 
   await env.DB.prepare(
     "INSERT INTO classes (join_code, teacher_hash, title, created_at) VALUES (?, ?, ?, ?)",
-  ).bind(joinCode, teacherHash, title, now()).run();
+  ).bind(joinCode, identity.hash, title, now()).run();
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO class_members (class_id, code_hash, joined_at) VALUES ((SELECT id FROM classes WHERE join_code = ?), ?, ?)",
-  ).bind(joinCode, teacherHash, now()).run();
-
+    "INSERT OR IGNORE INTO class_members (class_id, identity_hash, joined_at) VALUES ((SELECT id FROM classes WHERE join_code = ?), ?, ?)",
+  ).bind(joinCode, identity.hash, now()).run();
   return json({ ok: true, joinCode, title });
 }
 
 async function joinClass(request: Request, env: Env): Promise<Response> {
-  const code = request.headers.get("X-Sync-Code");
-  if (!validCode(code)) return fail("需要先设置同步码才能加入班级");
+  const identity = await requireIdentity(request, env);
   const body = await request.json().catch(() => ({})) as { joinCode?: string };
   const joinCode = String(body.joinCode ?? "").trim().toUpperCase();
   if (!/^[A-Z2-9]{6}$/.test(joinCode)) return fail("班级码格式不合法（6 位）");
@@ -229,46 +334,37 @@ async function joinClass(request: Request, env: Env): Promise<Response> {
     .bind(joinCode).first<{ id: number }>();
   if (!cls) return fail("班级不存在", 404);
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO class_members (class_id, code_hash, joined_at) VALUES (?, ?, ?)",
-  ).bind(cls.id, await hash(code), now()).run();
+    "INSERT OR IGNORE INTO class_members (class_id, identity_hash, joined_at) VALUES (?, ?, ?)",
+  ).bind(cls.id, identity.hash, now()).run();
   return json({ ok: true, joinCode });
 }
 
 async function myClasses(request: Request, env: Env): Promise<Response> {
-  const code = request.headers.get("X-Sync-Code");
-  if (!validCode(code)) return fail("需要先设置同步码");
-  const h = await hash(code);
+  const identity = await requireIdentity(request, env);
   const rows = await env.DB.prepare(`
     SELECT c.join_code, c.title, c.teacher_hash = ? AS is_teacher
     FROM class_members m JOIN classes c ON c.id = m.class_id
-    WHERE m.code_hash = ? ORDER BY m.joined_at DESC
-  `).bind(h, h).all<{ join_code: string; title: string; is_teacher: number }>();
+    WHERE m.identity_hash = ? ORDER BY m.joined_at DESC
+  `).bind(identity.hash, identity.hash).all<{ join_code: string; title: string; is_teacher: number }>();
   return json({
     ok: true,
     classes: (rows.results ?? []).map(r => ({
-      joinCode: r.join_code,
-      title: r.title,
-      isTeacher: r.is_teacher === 1,
+      joinCode: r.join_code, title: r.title, isTeacher: r.is_teacher === 1,
     })),
   });
 }
 
-/**
- * 班级报告：只返回聚合统计，绝不返回个人存档内容。
- * 任何人拿到班级码都能看聚合（公益场景），但看不到谁是谁。
- */
 async function classReport(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const joinCode = String(url.searchParams.get("joinCode") ?? "").trim().toUpperCase();
   if (!/^[A-Z2-9]{6}$/.test(joinCode)) return fail("班级码格式不合法");
-  const cls = await env.DB.prepare(
-    "SELECT id, title FROM classes WHERE join_code = ?",
-  ).bind(joinCode).first<{ id: number; title: string }>();
+  const cls = await env.DB.prepare("SELECT id, title FROM classes WHERE join_code = ?")
+    .bind(joinCode).first<{ id: number; title: string }>();
   if (!cls) return fail("班级不存在", 404);
 
   const members = await env.DB.prepare(`
     SELECT s.envelope FROM class_members m
-    JOIN snapshots s ON s.code_hash = m.code_hash
+    JOIN snapshots s ON s.identity_hash = m.identity_hash
     WHERE m.class_id = ?
   `).bind(cls.id).all<{ envelope: string }>();
 
@@ -276,14 +372,14 @@ async function classReport(request: Request, env: Env): Promise<Response> {
   const xpByDate: Record<string, number> = {};
   for (const row of members.results ?? []) {
     try {
-      const env1 = JSON.parse(row.envelope) as {
+      const parsed = JSON.parse(row.envelope) as {
         data?: {
           xp?: number;
           completedLessons?: Record<string, { stars?: number }>;
           xpHistory?: Record<string, number>;
         };
       };
-      const d = env1.data ?? {};
+      const d = parsed.data ?? {};
       if (typeof d.xp === "number") { totalXp += d.xp; active++; }
       const lessons = d.completedLessons ?? {};
       totalLessons += Object.keys(lessons).length;
@@ -293,7 +389,7 @@ async function classReport(request: Request, env: Env): Promise<Response> {
       for (const [date, xp] of Object.entries(d.xpHistory ?? {})) {
         if (typeof xp === "number") xpByDate[date] = (xpByDate[date] ?? 0) + xp;
       }
-    } catch { /* 跳过损坏的单条存档，不影响全班 */ }
+    } catch { /* 跳过损坏的单条，不影响全班 */ }
   }
 
   const count = members.results?.length ?? 0;

@@ -317,19 +317,50 @@ npm run dev:server          # http://localhost:8787
 ### 8.0 云端后端（Cloudflare Workers + D1，已上线）
 
 > ✅ **待做的后端能力已用 Cloudflare 免费额度实现并上线**：
-> - **服务**：`https://chinastudyfree-cloud.tanle-mtr.workers.dev`（源码 `apps/cloud/`）
-> - **数据库**：D1 `chinastudyfree-db`，三张表（snapshots / classes / class_members）
-> - **接口**：`/api/health`、`/api/snapshot`（GET/POST/DELETE）、`/api/class`（建班/加入/我的班级/报告）
-> - **隐私**：同步码只以 SHA-256 存储，服务端无明文身份；班级报告只出聚合统计，不返回任何个人存档
-> - **离线优先**：全部是可选功能，不设同步码时 App 100% 离线可用；网络失败只提示，不影响学习
+> - **服务**：`https://chinastudy-api.tanle.xyz`（自定义域名，走 CF CDN，国内可直连；`*.workers.dev` 在国内常被墙，已作为兜底保留）
+> - **数据库**：D1 `chinastudyfree-db`，四张表（snapshots / github_users / classes / class_members）
+> - **接口**：
+>   - `/api/health`
+>   - GitHub 登录：`/api/auth/github/start` · `/callback` · `/api/auth/me` · `/logout` · `/bind`
+>   - 存档：`/api/snapshot`（GET/POST/DELETE，带 `updatedAt` 乐观锁）
+>   - 班级：`/api/class` · `/join` · `/mine` · `/report`
+> - **身份**：GitHub 登录优先（cookie 自动带凭据，换设备登录即同步），同步码作匿名兼容/迁移入口
+> - **自动同步**：Web「我的」页开启开关后，进度/积分任一变动防抖 2 秒自动上传；离线失败静默降级
+> - **隐私**：GitHub 只取公开 id/login/avatar，不申请任何 scope、不存 access_token；会话 cookie HttpOnly + SameSite=Lax + Secure，HMAC-SHA256 签名；同步码只存哈希；班级报告只出聚合统计
+> - **离线优先**：全部是可选功能，不登录也不设同步码时 App 100% 离线可用
 >
-> 复现部署：
+> #### 首次启用 GitHub 登录（一次性配置）
+>
+> GitHub OAuth App 不能在命令行创建，需在网页点几下：
+>
+> 1. 打开 https://github.com/settings/developers → **OAuth Apps → New OAuth App**
+> 2. 填写：
+>    - Application name：`ChinaStudyFree Cloud Learning`
+>    - Homepage URL：`https://chinastudy.tanle.cc.cd/`
+>    - Authorization callback URL：`https://chinastudy-api.tanle.xyz/api/auth/github/callback`
+>    - 不勾选任何 scope（只取公开资料）
+> 3. 创建后复制 **Client ID**，点 **Generate a new client secret** 复制 **Client secret**
+> 4. 在 `apps/cloud/` 执行（Secret 只进 CF，不入库、不进代码）：
+>
+> ```bash
+> cd apps/cloud
+> wrangler secret put GITHUB_CLIENT_ID      # 粘贴 Client ID
+> wrangler secret put GITHUB_CLIENT_SECRET  # 粘贴 Client secret
+> wrangler deploy
+> ```
+>
+> `SESSION_SECRET` 已生成并配置。`/api/health` 的 `auth.githubConfigured` 变为 `true` 即生效。
+> 若暂不配置，登录按钮会给出提示，同步码功能照常可用。
+>
+> #### 复现部署（新账号）
 >
 > ```bash
 > cd apps/cloud
 > wrangler d1 create chinastudyfree-db      # 把输出的 database_id 填进 wrangler.toml
 > wrangler d1 execute chinastudyfree-db --remote --file=./schema.sql
-> wrangler deploy
+> wrangler secret put SESSION_SECRET
+> # 按上面步骤配置 GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
+> wrangler deploy --domain chinastudy-api.tanle.xyz
 > ```
 
 ### 8.1 Docker 镜像（CI 已验证，本机无 Docker CLI/守护进程）
