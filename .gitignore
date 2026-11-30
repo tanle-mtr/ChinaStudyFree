@@ -13,6 +13,10 @@ data/
 # Server build
 apps/server/dist/
 
+# Cloudflare Workers 本地开发临时文件（wrangler dev 的本地 D1/KV 副本）
+.wrangler/
+
+
 # 旧静态前端产物（apps/lite 已弃用，仅保留生成器供历史参考；iOS/安卓已不再使用）
 apps/lite/dist/
 
