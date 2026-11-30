@@ -69,9 +69,8 @@ public final class OfflineAudio {
             ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
                 if (e.isDirectory()) continue;
-                String n = e.getName();
-                // 防目录穿越
-                if (n.contains("..")) continue;
+                String n = normalizeEntryName(e.getName());
+                if (n == null) continue;
                 names.add(n);
             }
         }
@@ -95,8 +94,9 @@ public final class OfflineAudio {
                     ZipEntry e;
                     while ((e = zin.getNextEntry()) != null) {
                         if (e.isDirectory()) continue;
-                        if (!shard.contains(e.getName())) continue;
-                        File out = new File(target, e.getName());
+                        String entryName = normalizeEntryName(e.getName());
+                        if (entryName == null || !shard.contains(entryName)) continue;
+                        File out = new File(target, entryName);
                         File parent = out.getParentFile();
                         if (parent != null && !parent.exists()) parent.mkdirs();
                         try (OutputStream os = new FileOutputStream(out)) {
@@ -115,6 +115,20 @@ public final class OfflineAudio {
         try { pool.awaitTermination(10, TimeUnit.MINUTES); } catch (InterruptedException ignore) {}
         ok[0] = done.get() == names.size() && failed.get() == 0;
         return ok[0];
+    }
+
+    /**
+     * 统一 zip 条目名：去掉 "./" 与可能的 "offline-tts/" 顶层目录，
+     * 同时严格防目录穿越（绝对路径 / ".." / Windows 盘符）。
+     * 返回 null 表示该条目应跳过。
+     */
+    private static String normalizeEntryName(String raw) {
+        if (raw == null) return null;
+        String n = raw.replace('\\', '/').trim();
+        while (n.startsWith("./")) n = n.substring(2);
+        if (n.startsWith("offline-tts/")) n = n.substring("offline-tts/".length());
+        if (n.isEmpty() || n.startsWith("/") || n.contains("..") || n.matches("^[A-Za-z]:.*")) return null;
+        return n;
     }
 
     /** 按内容哈希（与 web 端 audioFor 规则一致：sha1(normalize(text))）查找本地音频 */

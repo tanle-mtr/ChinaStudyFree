@@ -35,17 +35,38 @@ public final class MirrorDownloader {
     /** 并行路数上限（按需求：最高 256 路） */
     public static final int MAX_PARALLEL = 256;
 
+    /** 发行资产固定名（ASCII，GitHub 会剥离非 ASCII 文件名） */
+    public static final String TTS_ASSET = "ChinaStudyFree-Offline-TTS.zip";
+    public static final String APK_ASSET = "ChinaStudyFree-Android-release.apk";
+    /** GitHub 永久链接：始终指向最新 Release 的同名资产，不必在客户端写死版本号 */
+    public static final String TTS_URL =
+            "https://github.com/tanle-mtr/ChinaStudyFree/releases/latest/download/" + TTS_ASSET;
+    public static final String API_LATEST =
+            "https://api.github.com/repos/tanle-mtr/ChinaStudyFree/releases/latest";
+
     /** 镜像站列表：前缀拼在原始 https://github.com/... 链接之前 */
     private static final String[] MIRRORS = {
-        "",                       // GitHub 原站
-        "https://ghfast.top/",    // 国内常用加速
+        "",                          // GitHub 原站
+        "https://ghfast.top/",
         "https://gh-proxy.com/",
         "https://ghproxy.net/",
+        "https://ghproxy.cc/",
+        "https://github.moeyy.xyz/",
+        "https://hub.gitmirror.com/",
     };
+
+    /** 供更新器复用同一份镜像列表（原站优先，逐个容错） */
+    public static String[] mirrors() { return MIRRORS.clone(); }
 
     public interface SpeedCallback {
         void onProgress(String message);
         void onDone(String chosenMirror, long latencyMs);
+    }
+
+    /** 动态解析最新 Release 中指定资产的直链（避免把版本号/资产写死在客户端） */
+    public interface UrlCallback {
+        void onDone(String url);
+        void onError(String message);
     }
 
     public interface DownloadCallback {
@@ -63,17 +84,25 @@ public final class MirrorDownloader {
             for (final String prefix : MIRRORS) {
                 new Thread(() -> {
                     long t0 = System.currentTimeMillis();
-                    int code = -1;
+                    boolean ok = false;
                     try {
                         HttpURLConnection c = (HttpURLConnection) new URL(prefix + originUrl).openConnection();
-                        c.setRequestMethod("HEAD");
+                        // 用 Range GET 而不是 HEAD：不少代理不支持 HEAD，
+                        // 且 404 页面常被伪装成 200，必须校验真实响应头。
+                        c.setRequestMethod("GET");
+                        c.setRequestProperty("Range", "bytes=0-0");
                         c.setConnectTimeout(6000);
                         c.setReadTimeout(6000);
                         c.setInstanceFollowRedirects(true);
-                        code = c.getResponseCode();
+                        int code = c.getResponseCode();
+                        String type = String.valueOf(c.getContentType());
+                        long len = c.getContentLengthLong();
+                        ok = (code == 200 || code == 206)
+                                && len != 0
+                                && !type.toLowerCase().contains("text/html");
                         c.disconnect();
                     } catch (Exception ignore) {}
-                    if (code >= 200 && code < 400) {
+                    if (ok) {
                         results.add(new Result(prefix, System.currentTimeMillis() - t0));
                     }
                     latch.countDown();
@@ -97,16 +126,80 @@ public final class MirrorDownloader {
         }, "mirror-probe").start();
     }
 
+    /**
+     * 从 GitHub API 查询最新 Release 中指定资产的直链。
+     * 这样发版时不需要改客户端里的版本号（旧版写死 v3.2.0 导致资产不存在却无人发现）。
+     * 回调在主线程；网络失败时 onError，由调用方决定是否回退到内置地址。
+     */
+    public static void resolveLatestAssetUrl(final String assetName, final UrlCallback cb) {
+        final Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(API_LATEST).openConnection();
+                c.setRequestMethod("GET");
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(12000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setRequestProperty("User-Agent", "ChinaStudyFree-Android");
+                int code = c.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    final int cc = code;
+                    main.post(() -> cb.onError("GitHub API 返回 HTTP " + cc));
+                    c.disconnect();
+                    return;
+                }
+                String body;
+                try (java.io.InputStream in = c.getInputStream()) {
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                    body = bos.toString("UTF-8");
+                }
+                c.disconnect();
+                org.json.JSONObject rel = new org.json.JSONObject(body);
+                String tag = rel.optString("tag_name", "");
+                org.json.JSONArray assets = rel.optJSONArray("assets");
+                String found = null;
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        org.json.JSONObject a = assets.optJSONObject(i);
+                        if (a != null && assetName.equals(a.optString("name"))) {
+                            found = a.optString("browser_download_url");
+                            break;
+                        }
+                    }
+                }
+                final String url = found;
+                final String t = tag;
+                if (url == null || url.isEmpty()) {
+                    main.post(() -> cb.onError("最新版本 " + t + " 没有资产 " + assetName));
+                } else {
+                    main.post(() -> cb.onDone(url));
+                }
+            } catch (Exception e) {
+                String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                main.post(() -> cb.onError("查询最新版本失败：" + m));
+            }
+        }, "resolve-release-asset").start();
+    }
+
     // ==================== 后台下载（系统 DownloadManager）====================
     /** 用系统下载器后台下载，返回任务 id；进度可轮询 queryProgress */
     public static long startBackgroundDownload(Context ctx, String mirrorPrefix, String originUrl,
                                                String fileName) {
+        return startBackgroundDownload(ctx, mirrorPrefix, originUrl, fileName, "离线语音包");
+    }
+
+    /** 带自定义通知标题的后台下载（APK 更新等场景复用） */
+    public static long startBackgroundDownload(Context ctx, String mirrorPrefix, String originUrl,
+                                               String fileName, String title) {
         try {
             DownloadManager dm = (DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) return -1;
             Uri uri = Uri.parse(mirrorPrefix + originUrl);
             DownloadManager.Request req = new DownloadManager.Request(uri);
-            req.setTitle("聪聪学堂 · 离线语音包");
+            req.setTitle("聪聪学堂 · " + title);
             req.setDescription("正在下载，可切到后台继续");
             req.setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);

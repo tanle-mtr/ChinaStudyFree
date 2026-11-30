@@ -17,6 +17,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import type {
   Lesson,
+  KnowledgeSummary,
   Outline,
   QuizFile,
   Question,
@@ -704,6 +705,39 @@ async function processTextbook(
       if (!kpNames.includes(kp)) kpNames.push(kp);
     }
 
+    // 课前教学（IntroCard）依赖 lesson.knowledge。题库的 knowledge_summary 常缺条目，
+    // 导致大量课程「一进去就答题」。这里用大纲知识点描述 + 题目解析兜底，
+    // 保证每节普通小课都至少有一页可讲的内容（先学后练）。
+    const kpByPoint = new Map(unit.knowledge_points.map(kp => [kp.name, kp]));
+    const fallbackKnowledge = (point: string, questions: Question[]): KnowledgeSummary => {
+      const kp = kpByPoint.get(point);
+      const explanations = questions
+        .map(q => String(q.explanation ?? "").trim())
+        .filter(Boolean);
+      const core = String(kp?.description ?? "").trim()
+        || (explanations[0] ?? `本节我们一起来学习「${point}」。`);
+      // 公式/规律：优先取含数学符号或"规律/公式/等于"的解析
+      const formula = explanations.find(e => /[=＝×÷+\-*/^]|\$|公式|规律|等于/.test(e)) ?? "";
+      // 易错点：解析里出现"易错/注意/不要/误/混淆"等提示词的句子
+      const mistakes = explanations
+        .filter(e => /易错|注意|不要|误|混淆|不能|不同于|区别/.test(e))
+        .slice(0, 3);
+      const types = Array.isArray(kp?.question_types) ? kp.question_types.join("、") : "";
+      const tips = [
+        types ? `本知识点常见题型：${types}。` : "",
+        typeof kp?.difficulty === "number"
+          ? `难度 ${kp.difficulty}/5，先读懂例题再动手。`
+          : "先理解概念，再逐题练习。",
+      ].filter(Boolean).join("");
+      return {
+        point,
+        core_concept: core,
+        key_formula: formula,
+        common_mistakes: mistakes,
+        tips,
+      };
+    };
+
     const unitLessons: Lesson[] = [];
     kpNames.forEach((kpName, idx) => {
       const questions = byKp.get(kpName) ?? [];
@@ -717,7 +751,7 @@ async function processTextbook(
         kpIndex: idx,
         kpTotal: kpNames.length,
         questions,
-        knowledge: ksByPoint.get(kpName) ?? null,
+        knowledge: ksByPoint.get(kpName) ?? fallbackKnowledge(kpName, questions),
       });
     });
 
@@ -744,7 +778,21 @@ async function processTextbook(
         kpIndex: realTotal,
         kpTotal: realTotal,
         questions: picked,
-        knowledge: null,
+        // 单元挑战也先复习再答题：把本单元知识点讲解与易错点聚合成一页教学卡
+        knowledge: {
+          point: unit.title || `第 ${unit.unit_number} 单元`,
+          core_concept: unit.knowledge_points
+            .map(kp => String(kp.description ?? "").trim())
+            .filter(Boolean)
+            .join(" ")
+            || `复习第 ${unit.unit_number} 单元的全部知识点，然后完成单元挑战。`,
+          key_formula: "",
+          common_mistakes: unitLessons
+            .flatMap(l => l.knowledge?.common_mistakes ?? [])
+            .filter(Boolean)
+            .slice(0, 3),
+          tips: `本单元共 ${unitLessons.length} 个知识点、${picked.length} 道挑战题。先把每个小课做完再来做挑战。`,
+        } satisfies KnowledgeSummary,
       });
       unit.examLessonId = examLessonId;
       unit.examQuestionCount = picked.length;

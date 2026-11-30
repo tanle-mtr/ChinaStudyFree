@@ -224,11 +224,11 @@ public class OnboardingActivity extends Activity {
     }
 
     // ================= Step 4: 离线资源 =================
-    /** 离线语音包下载源（项目 Release 资产）。未发布时下载会给出友好提示。 */
-    private static final String TTS_PACKAGE_URL =
-            "https://github.com/tanle-mtr/ChinaStudyFree/releases/download/v3.2.0/ChinaStudyFree-Offline-TTS.zip";
+    /** 离线语音包下载源：GitHub 永久链接，始终指向最新 Release 的同名资产 */
+    private static final String TTS_PACKAGE_URL = MirrorDownloader.TTS_URL;
     private static final String[] TTS_MIRROR_LABELS = {
-        "GitHub 原站", "ghfast.top", "gh-proxy.com", "ghproxy.net"};
+        "GitHub 原站", "ghfast.top", "gh-proxy.com", "ghproxy.net",
+        "ghproxy.cc", "moeyy.xyz", "gitmirror.com"};
     private TextView offlineStatus;
     private boolean offlineTtsRequested = false;
 

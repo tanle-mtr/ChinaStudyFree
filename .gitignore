@@ -62,3 +62,7 @@ Thumbs.db
 # Python 缓存
 __pycache__/
 *.pyc
+
+# 离线语音包生成产物（发布到 GitHub Release，不入库）
+offline-tts/
+ChinaStudyFree-Offline-TTS.zip

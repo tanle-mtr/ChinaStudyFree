@@ -57,6 +57,10 @@ public class SettingsActivity extends BaseActivity {
         });
         c.addView(onboarding);
 
+        // 检查更新
+        c.addView(Ui.gap(this, 14));
+        c.addView(updateCard());
+
         // 离线语音包管理
         c.addView(Ui.gap(this, 14));
         c.addView(offlineAudioCard());
@@ -72,6 +76,61 @@ public class SettingsActivity extends BaseActivity {
 
         c.addView(Ui.gap(this, 10));
         c.addView(Ui.tv(this, "聪聪学堂 · 数据仅存于本机 · 题目解析已内置", 12, R.color.inkLight, false));
+    }
+
+    /** 检查更新：查 GitHub 最新 Release，有新版则原站/镜像测速后后台下载 APK */
+    private LinearLayout updateCard() {
+        LinearLayout card = Ui.card(this, R.color.card, 14);
+        card.setBackground(Ui.roundStroke(Ui.color(this, R.color.card),
+                Ui.color(this, R.color.line), Ui.dp(this, 2), Ui.dp(this, 14)));
+        card.addView(Ui.tv(this, "⬆️ 检查更新", 16, R.color.ink, true));
+        final TextView status = Ui.tv(this,
+                "当前版本 " + UpdateManager.currentVersion(this) + " · 仅在主动点击时联网",
+                12, R.color.inkLight, false);
+        card.addView(status);
+        card.addView(Ui.gap(this, 10));
+
+        TextView check = Ui.button(this, "检查最新版本",
+                R.color.primary, R.color.primaryDark, R.color.card, 15);
+        check.setOnClickListener(v -> {
+            status.setText("正在查询 GitHub 最新 Release…");
+            UpdateManager.check(this, new UpdateManager.Callback() {
+                @Override public void onResult(UpdateManager.Info info, boolean hasUpdate, String current) {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (!hasUpdate) {
+                        status.setText("已是最新版本 " + current + "（最新 " + info.version + "）");
+                        return;
+                    }
+                    status.setText("发现新版本 " + info.version + "（当前 " + current + "）\n"
+                            + (info.notes.isEmpty() ? "点击下载安装" : info.notes));
+                    card.addView(Ui.gap(SettingsActivity.this, 8));
+                    TextView dl = Ui.button(SettingsActivity.this, "下载并安装新版",
+                            R.color.secondary, R.color.secondaryDark, R.color.card, 15);
+                    dl.setOnClickListener(d -> {
+                        status.setText("正在对原站与镜像测速…");
+                        UpdateManager.download(SettingsActivity.this, info,
+                                new MirrorDownloader.SpeedCallback() {
+                                    @Override public void onProgress(String m) { status.setText(m); }
+                                    @Override public void onDone(String mirror, long ms) { }
+                                });
+                    });
+                    card.addView(dl);
+                    TextView manual = Ui.ghostButton(SettingsActivity.this, "打开 Releases 页面", R.color.wolf);
+                    manual.setOnClickListener(m -> UpdateManager.openReleases(SettingsActivity.this));
+                    card.addView(manual);
+                }
+                @Override public void onError(String message) {
+                    if (isFinishing() || isDestroyed()) return;
+                    // 网络失败不影响离线使用，给出手动入口
+                    status.setText(message + "\n可联网后重试，或手动打开 Releases 页面");
+                    TextView manual = Ui.ghostButton(SettingsActivity.this, "打开 Releases 页面", R.color.wolf);
+                    manual.setOnClickListener(m -> UpdateManager.openReleases(SettingsActivity.this));
+                    card.addView(manual);
+                }
+            });
+        });
+        card.addView(check);
+        return card;
     }
 
     /** 离线语音包：状态 + 后台下载 + 多路并行下载 + 安装 */
@@ -91,7 +150,7 @@ public class SettingsActivity extends BaseActivity {
         final TextView bg = Ui.button(this, "后台下载（可切后台）",
                 R.color.primary, R.color.primaryDark, R.color.card, 15);
         bg.setOnClickListener(v -> {
-            final String url = "https://github.com/tanle-mtr/ChinaStudyFree/releases/download/v3.2.0/ChinaStudyFree-Offline-TTS.zip";
+            final String url = MirrorDownloader.TTS_URL;
             status.setText("正在对 GitHub 原站与镜像站测速…");
             MirrorDownloader.pickFastest(url, new MirrorDownloader.SpeedCallback() {
                 @Override public void onProgress(String m) { status.setText(m); }
@@ -108,7 +167,7 @@ public class SettingsActivity extends BaseActivity {
         final TextView par = Ui.button(this, "多路并行下载（最高 256 路）",
                 R.color.secondary, R.color.secondaryDark, R.color.card, 15);
         par.setOnClickListener(v -> {
-            final String url = "https://github.com/tanle-mtr/ChinaStudyFree/releases/download/v3.2.0/ChinaStudyFree-Offline-TTS.zip";
+            final String url = MirrorDownloader.TTS_URL;
             final int lanes = parallelLanes;
             status.setText("测速中…");
             MirrorDownloader.pickFastest(url, new MirrorDownloader.SpeedCallback() {

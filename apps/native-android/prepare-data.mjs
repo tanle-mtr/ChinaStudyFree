@@ -87,6 +87,30 @@ function tex(input) {
   return s;
 }
 
+/**
+ * 课前教学信息：Web 侧 lesson.knowledge 是 KnowledgeSummary 对象，
+ * 必须逐字段经 tex() 转成可读纯文本后再写进原生端 JSON。
+ * 早期直接用 tex(L.knowledge) 会把对象字符串化成 "[object Object]"，
+ * 导致安卓端 3412 节课全部没有教学环节。
+ */
+function prepKnowledge(k) {
+  if (!k || typeof k !== "object" || Array.isArray(k)) return null;
+  const mistakes = Array.isArray(k.common_mistakes)
+    ? k.common_mistakes.map(tex).filter(Boolean)
+    : [];
+  const concept = tex(k.core_concept || "");
+  const formula = tex(k.key_formula || "");
+  const tips = tex(k.tips || "");
+  if (!concept && !formula && !tips && mistakes.length === 0) return null;
+  return {
+    point: tex(k.point || ""),
+    core_concept: concept,
+    key_formula: formula,
+    common_mistakes: mistakes,
+    tips,
+  };
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
@@ -147,7 +171,7 @@ function main() {
         unitTitle: tex(L.unitTitle || ""),
         kpIndex: Number(L.kpIndex) || 0,
         kpTotal: Number(L.kpTotal) || 0,
-        knowledge: tex(L.knowledge || ""),
+        knowledge: prepKnowledge(L.knowledge),
         questions,
       });
       totalLessons++;

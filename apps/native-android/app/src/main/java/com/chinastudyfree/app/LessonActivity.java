@@ -35,6 +35,10 @@ public class LessonActivity extends Activity {
     private JSONArray questions;
     private int total;
 
+    /** 课前教学卡片的页码与内容（每组 = {标题, 正文}） */
+    private int introPage = 0;
+    private final List<String[]> introPages = new ArrayList<>();
+
     private int currentIndex = 0;
     private int answeredCount = 0;
     private int correctCount = 0;
@@ -81,7 +85,8 @@ public class LessonActivity extends Activity {
                 Progress.get(this).setActiveBookId(bookId);
                 Progress.get(this).setActiveLesson(lessonId, lessonTitle);
                 if (total == 0) { finishLesson(); return; }
-                renderQuestion(0);
+                // 先教学、后答题：有课前讲解时先走 Intro 卡片，翻完再进入第一题
+                showKnowledgeIntro();
             });
         }, "lesson-load").start();
     }
@@ -98,6 +103,75 @@ public class LessonActivity extends Activity {
         t.setGravity(android.view.Gravity.CENTER);
         box.addView(t);
         bodyContainer.addView(box);
+    }
+
+    /**
+     * 课前教学「先学后练」：把 lesson.knowledge 拆成若干张卡片，
+     * 逐屏展示核心概念 / 规律公式 / 易错点 / 小贴士，最后一屏点「开始答题」。
+     * 没有可用讲解时直接进答题，行为与旧版一致。
+     */
+    private void showKnowledgeIntro() {
+        introPages.clear();
+        JSONObject k = lesson.optJSONObject("knowledge");
+        if (k == null) { renderQuestion(0); return; }
+
+        String concept = Data.s(k, "core_concept").trim();
+        String formula = Data.s(k, "key_formula").trim();
+        String tips = Data.s(k, "tips").trim();
+        JSONArray mistakes = Data.arr(k, "common_mistakes");
+
+        if (!concept.isEmpty()) introPages.add(new String[]{ "📖 这是什么？", concept });
+        if (!formula.isEmpty()) introPages.add(new String[]{ "🔑 记住这个", formula });
+        for (int i = 0; i < mistakes.length(); i++) {
+            String m = mistakes.optString(i, "").trim();
+            if (!m.isEmpty()) introPages.add(new String[]{ "⚠️ 容易错", m });
+        }
+        if (!tips.isEmpty()) introPages.add(new String[]{ "💡 小妙招", tips });
+
+        if (introPages.isEmpty()) { renderQuestion(0); return; }
+        introPage = 0;
+        renderIntroPage();
+    }
+
+    /** 渲染当前教学卡片 */
+    private void renderIntroPage() {
+        bodyContainer.removeAllViews();
+        String[] page = introPages.get(introPage);
+        int totalPages = introPages.size();
+        boolean last = introPage == totalPages - 1;
+
+        progressLabel.setText("课前小课堂 · " + (introPage + 1) + " / " + totalPages);
+        float frac = (float) (introPage + 1) / totalPages;
+        if (progressFill != null && progressSpacer != null) {
+            progressFill.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 14), frac));
+            progressSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 14), 1f - frac));
+        }
+
+        bodyContainer.addView(Ui.tv(this, lessonTitle, 22, R.color.ink, true));
+        bodyContainer.addView(Ui.gap(this, 16));
+
+        LinearLayout card = Ui.card(this, R.color.brandPale, 20);
+        card.addView(Ui.tv(this, page[0], 19, R.color.brandDark, true));
+        card.addView(Ui.gap(this, 12));
+        card.addView(Ui.tv(this, page[1], 16, R.color.ink, false));
+        bodyContainer.addView(card);
+
+        bodyContainer.addView(Ui.gap(this, 24));
+        TextView next = Ui.button(this, last ? "开始答题 →" : "下一页 →",
+                R.color.primary, R.color.primaryDark, R.color.card, 16);
+        next.setOnClickListener(v -> {
+            if (last) {
+                progressLabel.setText("");
+                renderQuestion(0);
+            } else {
+                introPage++;
+                renderIntroPage();
+            }
+        });
+        bodyContainer.addView(next);
+        bodyContainer.addView(Ui.gap(this, 12));
+        bodyContainer.addView(Ui.tv(this, "先理解，再练习 · 共 " + totalPages + " 页",
+                13, R.color.inkLight, false));
     }
 
     private void buildShell() {
@@ -177,12 +251,15 @@ public class LessonActivity extends Activity {
         card.addView(Ui.gap(this, 12));
         bodyContainer.addView(card);
 
-        // 知识点
-        String knowledge = Data.s(lesson, "knowledge");
-        if (knowledge.length() > 0 && !knowledge.contains("[object Object]")) {
-            LinearLayout kc = Ui.card(this, R.color.brandPale, 12);
-            kc.addView(Ui.tv(this, "📌 " + knowledge, 13, R.color.brandDark, false));
-            bodyContainer.addView(kc);
+        // 知识点标签：课前教学已单独展示详细讲解，这里只保留一个轻量标签
+        JSONObject knowledge = lesson.optJSONObject("knowledge");
+        if (knowledge != null) {
+            String point = Data.s(knowledge, "point").trim();
+            if (!point.isEmpty()) {
+                LinearLayout kc = Ui.card(this, R.color.brandPale, 12);
+                kc.addView(Ui.tv(this, "📌 " + point, 13, R.color.brandDark, false));
+                bodyContainer.addView(kc);
+            }
         }
 
         final LinearLayout fbSlot = new LinearLayout(this);
