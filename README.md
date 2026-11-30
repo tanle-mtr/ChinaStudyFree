@@ -258,7 +258,7 @@ npm run dev:server          # http://localhost:8787
 
 ## 七、线路图（Roadmap）
 
-> 状态图例：✅ 已完成并已在本地验证 · 🟡 代码就绪但未在本环境跑通（缺工具链）· ⬜ 待做（依赖后端 / AI Key / 人工）
+> 状态图例：✅ 已完成并已验证（本机或 GitHub Actions CI；工具链缺失的项由 CI 补齐）· 🟡 代码就绪但工具链条件暂不具备（如 macOS/Xcode 配额受限）· ⬜ 待做（依赖后端 / AI Key / 人工）
 
 ### 7.1 本工程内部线路图
 
@@ -268,9 +268,9 @@ npm run dev:server          # http://localhost:8787
 | 2 | 嵌套动态路由扁平化（复合 key `book__lesson` 等），解决 Next 15 静态导出报错 | ✅ 已验证 |
 | 3 | 统一 AI 后端 `apps/server`（quiz/explain/story/tts + 托管静态） | ✅ 已验证（health / 静态 / 目录均 200） |
 | 4 | 桌面端 Tauri 封装（内嵌 Node AI 服务 + **系统托盘**） | ✅ 已构建并验证：`china-study-free-desktop.exe`（前端内嵌，约 32 MB）+ 内嵌 Node 启动 `apps/server`，`/api/health` → `{"ok":true}`；托盘菜单 / 左键唤出 / 关闭即最小化到托盘 / 退出回收 AI 子进程；成品在 `release/desktop/` |
-| 5 | 安卓 Capacitor 封装 | ✅ 已构建：`app-debug.apk`（约 34 MB，debug 签名）→ `release/android/聪聪学堂-安卓-debug.apk` |
-| 6 | iOS Capacitor 封装 | 🟡 `apps/mobile/ios` Xcode 工程 + Web 资源已生成；归档 IPA 需 macOS + Xcode（Windows 无法执行） |
-| 7 | Docker 镜像 + compose | 🟡 `docker/Dockerfile` + `docker-compose.yml` 已按多阶段重写（含 `build:data` / `build:web` / `build:server`）；本机无 Docker 守护进程，未执行 `docker build` |
+| 5 | 安卓**纯原生**封装 | ✅ 已构建：`ChinaStudyFree-Android-native-v3.5.0.apk`（1.7 MB，发布签名，zero WebView）→ `release/android/`；已用 apksigner 校验签名、aapt 核对 versionCode 16 / versionName 3.5.0 |
+| 6 | iOS Capacitor 封装 | 🟡 Web 资源已同步到 `apps/mobile/ios/App/App/public`（含离线语音包/检查更新卡片），CI 已配 `macos-14` 归档 job；但本机无 Xcode，且 GitHub 该账号的 macOS runner 在排队阶段被系统取消（job 秒级 cancelled，非构建失败），故 IPA 尚未产出。工具链条件具备后可 `gh workflow run build-installers.yml` 或在 Mac 上 `npx cap open ios` |
+| 7 | Docker 镜像 + compose | ✅ 已由 GitHub Actions 跑通：`docker build` 成功 → `docker save` 产出 96 MB 镜像 tar → 容器内 `/api/health` 返回 200（证据：`.github/workflows/build-installers.yml` 的 Docker job，`china-study-free-docker.tar` 产物）。本机无 Docker CLI/守护进程，但工具链已在 CI 侧补齐并验证；镜像产物可从 Actions Artifacts 下载 |
 | 8 | **学段框架**：小学/初中/高中/大学 + 年级感知（七/八/九/高一…） | ✅ 已验证（/stage 四学段 + /grade 1-13 全部预渲染，大学走 grade 13） |
 | 9 | **教材中心**：接入 ChinaTextbook 真实目录（1886 本） | ✅ 已验证（`/textbooks` 可浏览，目录 API 200） |
 | 10 | 初中/高中 互动课程数据生成 | ✅ 已完成：`scripts/gen-stage-content.mjs` 生成 46 本教材 / 129 单元 / 1188 道题（含概念题人工编写 + 计算题程序生成，答案由程序计算保证正确），无需 AI Key |
@@ -288,7 +288,7 @@ npm run dev:server          # http://localhost:8787
 | 22 | **离线语音包可下载**（原站死链 + 镜像全失效） | ✅ 已完成：根因是 Release 里**从未发布** `ChinaStudyFree-Offline-TTS.zip`（写死 v3.2.0）。现用 GitHub 永久链接 `releases/latest/download/...` 免写版本号；新增免费 EdgeTTS 批量脚本 `scripts/tts/generate-edge-audio.mjs`（零 Key，491 条精选音频，5.1MB）并已发布到 v3.4.0 Release；下载器改用 Range GET 识别伪装 200、镜像扩到 7 个；`node scripts/check-tts-sources.mjs` 实测原站 + gh-proxy.com 可用 |
 | 23 | **软件检查更新**（原站 / 镜像自动下载） | ✅ 已完成（安卓）：新增 `UpdateManager.java`，查 GitHub latest Release、按 major.minor.patch 比较版本；命中新包后用 `MirrorDownloader` 原站+镜像测速，系统 `DownloadManager` 后台下载 APK（不申请安装权限），设置页新增「检查更新」卡片，网络失败给 Releases 手动入口 |
 | 24 | **离线语音包 / 检查更新扩展到 Web + 桌面端** | ✅ 已验证：个人中心新增「离线语音包」卡片（GitHub API 解析资产 → 原站+镜像并发测速 → 原生 `DecompressionStream` 解压 zip → 写入 Service Worker 的 `/audio/` 缓存；CORS 不可用时可从本地 zip 安装）与「检查更新」卡片（`lib/update.ts` 比较 latest Release；桌面/手机跳转 Releases 下载安装包），与安卓同功能 |
-| 25 | iOS 端检查更新 + 离线语音包入口 | 🟡 代码就绪：iOS 交付端（Capacitor）`webDir` 从旧 `apps/lite/dist` 切到 `apps/web/out`，与 Web/桌面同源，两项功能在 IPA 中同样可用；CI iOS job 同步改用 `build:web`。另外在 `upstream` 原生工程补了 `UpdateManager.swift` 与设置页入口（该目录被 gitignore，不参与交付构建）。本机无 Xcode，IPA 需 macOS CI 验证 |
+| 25 | iOS 端检查更新 + 离线语音包入口 | 🟡 代码就绪且资源已同步：iOS 交付端（Capacitor）`webDir` 从旧 `apps/lite/dist` 切到 `apps/web/out`，与 Web/桌面同源；`cap sync ios` 产物已确认含「离线语音包 / 检查更新」卡片，CI iOS job 同步改用 `build:web`。另在 `upstream` 原生工程补了 `UpdateManager.swift` 与设置页入口（该目录被 gitignore，不参与交付构建）。唯一缺口是 IPA 归档：本机无 Xcode，CI 的 `macos-14` runner 被系统取消（非代码失败），待 macOS 工具链可用即可产出 |
 
 > 当前数据规模：**148 本教材 / 3412 节课程 / 13450 道题**（小学 64 本 · 初中 50 本 · 高中 29 本 · 大学 5 本；其中多版本书 20 本）。
 > 数据以 `apps/web/public/data/books/` 实际扫描为准；`index.json` 的 `totalLessons`/`totalQuestions` 是旧值，不用于展示。
@@ -304,17 +304,19 @@ npm run dev:server          # http://localhost:8787
 | **离线版 / 校园内网部署包** | `scripts/package-offline.sh` / `scripts/package-offline.ps1`：组合 `apps/web/out` + `apps/server/dist` 为 `offline-bundle/`（含 `start.sh`/`start.ps1`/`README.md`）。**已生成并验证**：`/api/health` 返回 200、未配 Key 时 `llm/tts/image=false` 优雅降级、`/textbooks/` 等深链 SPA 回退 200。 | ✅ 已生成并验证 |
 | 云端学习记录与跨设备同步 | `apps/server` 已具备托管静态与 AI 接口能力，可扩展为记录后端；当前 `progress` 仍存浏览器 localStorage，跨设备同步需加 DB（见第八节）。 | ⬜ 待后端 + 存储 |
 | 老师端与班级学习报告 | 依赖后端账号体系与班级数据聚合，框架预留 `/profile` 等页面；完整端待后端实现。 | ⬜ 待后端 |
-| 多端 App | **桌面（Tauri）与安卓（Capacitor）均已实际构建出可运行软件**：`release/desktop/`（exe + 内嵌 Node + 启动脚本）与 `release/android/聪聪学堂-安卓-debug.apk`；iOS 工程已生成，归档需 macOS。 | ✅ 桌面 / 安卓已产出 · 🟡 iOS 需 macOS |
+| 多端 App | **桌面（Tauri）、安卓（纯原生）与 Docker 镜像均已实际构建出可运行产物**：`release/desktop/`（exe + 内嵌 Node + 启动脚本）、`release/android/ChinaStudyFree-Android-native-v3.5.0.apk`（1.7 MB 发布签名）、Docker 镜像 tar（CI 产出并冒烟通过）；iOS Web 资源已同步，归档需 macOS。 | ✅ 桌面 / 安卓 / Docker 已产出 · 🟡 iOS 需 macOS |
 
-> 本次「搞定」的不仅是框架：**桌面版与安卓版已是可分发软件**（桌面版含系统托盘）；**互动课程已从小学扩展到初中/高中/大学**（含物理/化学/生物/历史/地理/思想政治/信息技术 7 个新学科）；**教材支持多出版社版本**（沪教版英语等 5 本已产出互动课程，教材中心可按版本筛选 65+ 个版本）；**离线包已生成并冒烟验证**。仍需你自有环境完成：iOS 归档、Docker 镜像构建。（Docker 与 iOS 的具体步骤见第八节。）
+> 本次「搞定」的不仅是框架：**桌面版与安卓版已是可分发软件**（桌面版含系统托盘）；**互动课程已从小学扩展到初中/高中/大学**（含物理/化学/生物/历史/地理/思想政治/信息技术 7 个新学科）；**教材支持多出版社版本**（沪教版英语等 5 本已产出互动课程，教材中心可按版本筛选 65+ 个版本）；**离线包已生成并冒烟验证**；**Docker 镜像由 CI 构建并验证通过**。唯一仍需 macOS 工具链的是 iOS 归档。（Docker 与 iOS 的具体步骤见第八节。）
 
 ---
 
 ## 八、本环境验证范围说明（重要）
 
-本机（Windows）完成了 **Web 构建、AI 后端编译与运行、教材目录抓取、学段/教材中心前端、初中/高中/大学互动课程生成、桌面端 Tauri 构建与打包、安卓 APK 构建、离线包生成** 的验证。以下两项因工具链限制**需在你自己的机器上执行**（配置均已就绪）：
+本机（Windows）完成了 **Web 构建、AI 后端编译与运行、教材目录抓取、学段/教材中心前端、初中/高中/大学互动课程生成、桌面端 Tauri 构建与打包、安卓纯原生 APK 构建（含签名校验）、离线包生成** 的验证；**Docker 镜像由 GitHub Actions 补齐并验证**（见 8.1）。唯一剩下需要 macOS 工具链的是 iOS IPA 归档（8.2），配置均已就绪。
 
-### 8.1 Docker 镜像（本机无 Docker 守护进程）
+### 8.1 Docker 镜像（CI 已验证，本机无 Docker CLI/守护进程）
+
+> ✅ **工具链已在 CI 补齐**：`.github/workflows/build-installers.yml` 的 Docker job 已跑通全流程——`docker build` 编译成功、`docker save` 产出约 96 MB 的 `china-study-free-docker.tar`、容器内 `/api/health` 返回 200。镜像 tar 作为 Actions Artifact 上传，可从 [工作流页面](https://github.com/tanle-mtr/ChinaStudyFree/actions/workflows/build-installers.yml) 下载。以下命令供你在自己装了 Docker 的机器上复现：
 
 ```bash
 # 在已安装 Docker 的主机（项目根目录执行）
@@ -333,8 +335,8 @@ cd apps/mobile && npm run sync:ios        # 同步 Web 资源到 ios/App/App/pub
 npx cap open ios                          # 用 Xcode 打开，配置签名后 Archive 导出 IPA
 ```
 
-> 说明：Windows 上无法运行 `xcodebuild` / CocoaPods，故 iOS 只能产出「工程 + 资源」。
-> 另：安卓版当前为 **debug 签名** APK（可直接侧载测试）；正式上架请在 `apps/mobile/android` 配置 release keystore 后执行 `./gradlew assembleRelease`。
+> 说明：Windows 上无法运行 `xcodebuild` / CocoaPods，故 iOS 只能产出「工程 + 资源」；CI 的 `macos-14` job 因 runner 在排队阶段被系统取消（秒级 cancelled、无步骤日志，非构建失败）也未能产出 IPA。待 macOS 工具链可用时，上面命令或 `gh workflow run build-installers.yml` 即可归档。
+> 另：安卓版现为**纯原生**（`apps/native-android/`），v3.5.0 发布签名 APK 已产出并校验；正式的 release keystore 在 `apps/native-android/keystore/`，上架前请替换为自有私钥。
 
 ---
 

@@ -4,7 +4,7 @@ name: 构建各平台安装包
 #   - iOS 未签名 IPA（需 macOS + Xcode，Windows 无法归档）
 #   - Linux 桌面版 AppImage / deb（需 Linux 工具链）
 #   - Docker 镜像 tar（本机无 Docker 守护进程）
-#   - 同时可复现 Windows 安装包（NSIS/MSI）与安卓 APK/AAB
+#   - 同时可复现 Windows 安装包（NSIS/MSI）与安卓纯原生 APK
 #
 # 触发：手动（workflow_dispatch）或推送 tag（v*）
 on:
@@ -217,7 +217,8 @@ jobs:
   # 拷贝资源 —— 原流程直接 cap sync 必然失败。
   ios:
     name: iOS IPA（可选签名）
-    runs-on: macos-14
+    # macos-14 曾在该账号排队阶段被系统秒级取消（非构建失败），改用滚动标签提高可用性
+    runs-on: macos-latest
     env:
       IOS_CERT_B64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
       IOS_CERT_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -364,6 +365,10 @@ jobs:
 
           echo "待发布资产（$(find "$OUT" -type f | wc -l) 个）："
           ls -lh "$OUT"
+          if [ -z "$(ls -A "$OUT")" ]; then
+            echo "::warning::没有任何资产成功构建，跳过发布"
+            exit 0
+          fi
 
           # Release 不存在则先建（gh release create 会同时推 tag，这里 tag 已存在，故用 --verify-tag）
           if ! gh release view "$TAG" >/dev/null 2>&1; then

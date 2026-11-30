@@ -3,7 +3,7 @@
 # 构建期会执行：build:data(生成题库索引) + sync:textbooks(抓取 ChinaTextbook 目录) + build:web + build:server。
 # 注意：互动课程正文依赖上游 output/ 数据（体积大、未入库）；若仓库内无 output/，构建出的站点结构完整但课程内容为空，
 #       需自行放入 output/ 后重跑 build:data。教材中心(textbook-catalog.json)由 sync:textbooks 自动生成。
-# 音频/课本原页等大资源如需离线打包，可在 build:data 前执行 npm run download-assets（约 2GB）。
+# 音频/课本原页等大资源由 build:data 生成；离线语音包客户端可自行从 latest Release 下载。
 
 FROM node:26-slim AS build
 WORKDIR /app
