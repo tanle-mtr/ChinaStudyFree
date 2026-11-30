@@ -56,6 +56,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      # bin/ 被 .gitignore 忽略，干净 checkout 里不存在；tauri.conf.json 声明了
+      # resources: ["bin"]，缺目录会直接报 resource path 'bin' doesn't exist。
+      - name: 准备 Tauri 资源目录
+        shell: bash
+        run: mkdir -p apps/desktop/src-tauri/bin
       # Rust 编译缓存：Tauri 编译耗时很长，缓存 target/ 可显著缩短 CI
       - name: 缓存 Rust 构建
         uses: actions/cache@v6
@@ -103,6 +108,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      # bin/ 被 .gitignore 忽略，干净 checkout 里不存在；tauri.conf.json 声明了
+      # resources: ["bin"]，缺目录会直接报 resource path 'bin' doesn't exist。
+      - name: 准备 Tauri 资源目录
+        shell: bash
+        run: mkdir -p apps/desktop/src-tauri/bin
       # Rust 编译缓存（Tauri 编译慢，缓存可省十余分钟）
       - name: 缓存 Rust 构建
         uses: actions/cache@v6
