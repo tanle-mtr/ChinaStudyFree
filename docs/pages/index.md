@@ -5,7 +5,7 @@ title: 聪聪学堂 文档
 hero:
   name: 聪聪学堂
   text: 四端统一的免费 AI 学习平台
-  tagline: Web / Windows / 安卓 / iOS · 小学到大学 · 离线可用 · 完全公益
+  tagline: Web / Windows / 安卓 / iOS · 小学到大学 · 离线可用 · 完全公益（MIT 开源）
   actions:
     - theme: brand
       text: 快速开始
