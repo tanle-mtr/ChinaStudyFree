@@ -27,4 +27,7 @@ features:
   - icon: i-ri:download-line
     title: 开箱即用
     details: Windows / 安卓安装包已发布，下载即装，无需配置环境。
+  - icon: i-ri:cloud-line
+    title: 云端同步
+    details: GitHub 登录或同步码，进度与积分变动自动上云，换设备接着学。
 ---

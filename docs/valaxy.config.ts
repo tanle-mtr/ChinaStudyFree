@@ -21,6 +21,7 @@ export default defineValaxyConfig<PressTheme.Config>({
 
     nav: [
       { text: '指南', link: '/guide/' },
+      { text: '功能', link: '/features/' },
       { text: '架构', link: '/architecture/' },
       { text: '构建', link: '/build/' },
       { text: '下载', link: '/download/' },
@@ -33,6 +34,15 @@ export default defineValaxyConfig<PressTheme.Config>({
         { text: '项目简介', link: '' },
         { text: '快速开始', link: 'getting-started' },
         { text: '本地开发', link: 'local-development' },
+        { text: '常见问题', link: 'faq' },
+        { text: '数据与隐私', link: 'privacy' },
+      ] }] },
+      '/features/': { base: '/features/', items: [{ text: '功能', items: [
+        { text: '功能总览', link: '' },
+        { text: '教学设计与学习闭环', link: 'teaching-philosophy' },
+        { text: '离线语音包', link: 'offline-audio' },
+        { text: '云端同步与 GitHub 登录', link: 'cloud-sync' },
+        { text: '班级绑定与学习报告', link: 'class-report' },
       ] }] },
       '/architecture/': { base: '/architecture/', items: [{ text: '架构', items: [
         { text: '总览', link: '' },
