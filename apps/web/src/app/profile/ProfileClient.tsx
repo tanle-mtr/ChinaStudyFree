@@ -32,6 +32,7 @@ import { ThemeModeToggle } from "@/components/ThemeModeToggle";
 import { StorageManagerCard } from "@/components/StorageManagerCard";
 import { OfflineAudioCard } from "@/components/OfflineAudioCard";
 import { UpdateCard } from "@/components/UpdateCard";
+import { CloudSyncCard } from "@/components/CloudSyncCard";
 import { playSfx } from "@/lib/sfx";
 import { haptic } from "@/lib/haptic";
 
@@ -290,6 +291,9 @@ export function ProfileClient() {
 
         {/* 检查更新：与安卓端同功能，查 GitHub latest Release */}
         <UpdateCard />
+
+        {/* 云端同步 + 班级报告：Cloudflare Workers + D1，可选功能 */}
+        <CloudSyncCard />
 
         {/* 🧹 存储与缓存：清理离线缓存，释放浏览器占用（不影响学习进度） */}
         <StorageManagerCard />

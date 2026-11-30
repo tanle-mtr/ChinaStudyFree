@@ -302,8 +302,8 @@ npm run dev:server          # http://localhost:8787
 | 道德与法治内容 | 新增 `moral` 学科：年级选择器、学段感知、`/grade/[grade]` 主题（紫色「德」标）、`build-data` 已注入 `道德与法治` 学科；**并已生成初中七年级上册互动课程**（3 单元 / 7 节小课，含单元挑战）。 | ✅ 学科 + 互动题均已就绪 |
 | 持续教师复核、补齐知识讲解与题量 | 新增学段内容均带 `knowledge_summary`（核心概念 / 公式 / 常见错误 / 提示）与单元挑战；1,498 课缺讲解、1,183 课仅 1 题的审计见上游记录，仍需教师复核补齐。 | 🟡 新增内容已带讲解；上游存量待复核 |
 | **离线版 / 校园内网部署包** | `scripts/package-offline.sh` / `scripts/package-offline.ps1`：组合 `apps/web/out` + `apps/server/dist` 为 `offline-bundle/`（含 `start.sh`/`start.ps1`/`README.md`）。**已生成并验证**：`/api/health` 返回 200、未配 Key 时 `llm/tts/image=false` 优雅降级、`/textbooks/` 等深链 SPA 回退 200。 | ✅ 已生成并验证 |
-| 云端学习记录与跨设备同步 | `apps/server` 已具备托管静态与 AI 接口能力，可扩展为记录后端；当前 `progress` 仍存浏览器 localStorage，跨设备同步需加 DB（见第八节）。 | ⬜ 待后端 + 存储 |
-| 老师端与班级学习报告 | 依赖后端账号体系与班级数据聚合，框架预留 `/profile` 等页面；完整端待后端实现。 | ⬜ 待后端 |
+| **云端学习记录与跨设备同步** | **Cloudflare Workers + D1 已实现并上线**：`apps/cloud/` 提供 `/api/snapshot` 上传/下载/删除，用户自设「同步码」（服务端只存 SHA-256），与 `BackupEnvelope v1` 完全兼容；上传带 `updatedAt` 乐观锁防旧档覆盖新档。Web 个人中心新增「云端同步」卡片（可选、离线优先）。API 10 项端到端测试全通过。 | ✅ 已上线并验证 |
+| **老师端与班级学习报告** | 同一 Worker 实现 `/api/class`（建班得 6 位班级码）、`/join`、`/mine`、`/report`：只返回**聚合统计**（同步人数/平均 XP/完成课程/累计星星/每日 XP），绝不暴露个人存档明细。Web 个人中心可建班、加入、查看报告。 | ✅ 已上线并验证 |
 | 多端 App | **四端产物均已实际构建**：`release/desktop/`（exe + 内嵌 Node + 启动脚本）、`release/android/ChinaStudyFree-Android-native-v3.5.0.apk`（1.7 MB 发布签名）、`release/ios/ChinaStudyFree-iOS-unsigned.ipa`（CI Xcode 归档，34.7 MB）、Docker 镜像 tar（CI 产出并冒烟通过）。 | ✅ 四端均已产出 |
 
 > 本次「搞定」的不仅是框架：**桌面版与安卓版已是可分发软件**（桌面版含系统托盘）；**互动课程已从小学扩展到初中/高中/大学**（含物理/化学/生物/历史/地理/思想政治/信息技术 7 个新学科）；**教材支持多出版社版本**（沪教版英语等 5 本已产出互动课程，教材中心可按版本筛选 65+ 个版本）；**离线包已生成并冒烟验证**；**Docker 镜像与 iOS IPA 均由 CI 构建并验证通过**，四端产物齐备。（Docker 与 iOS 的具体步骤见第八节。）
@@ -313,6 +313,24 @@ npm run dev:server          # http://localhost:8787
 ## 八、本环境验证范围说明（重要）
 
 本机（Windows）完成了 **Web 构建、AI 后端编译与运行、教材目录抓取、学段/教材中心前端、初中/高中/大学互动课程生成、桌面端 Tauri 构建与打包、安卓纯原生 APK 构建（含签名校验）、离线包生成** 的验证；**Docker 镜像与 iOS IPA 由 GitHub Actions 补齐工具链并验证通过**（见 8.1 / 8.2）。第七章所有 ✅ 项均在本机或 CI 跑通，不再有因工具链缺失而挂起的项。
+
+### 8.0 云端后端（Cloudflare Workers + D1，已上线）
+
+> ✅ **待做的后端能力已用 Cloudflare 免费额度实现并上线**：
+> - **服务**：`https://chinastudyfree-cloud.tanle-mtr.workers.dev`（源码 `apps/cloud/`）
+> - **数据库**：D1 `chinastudyfree-db`，三张表（snapshots / classes / class_members）
+> - **接口**：`/api/health`、`/api/snapshot`（GET/POST/DELETE）、`/api/class`（建班/加入/我的班级/报告）
+> - **隐私**：同步码只以 SHA-256 存储，服务端无明文身份；班级报告只出聚合统计，不返回任何个人存档
+> - **离线优先**：全部是可选功能，不设同步码时 App 100% 离线可用；网络失败只提示，不影响学习
+>
+> 复现部署：
+>
+> ```bash
+> cd apps/cloud
+> wrangler d1 create chinastudyfree-db      # 把输出的 database_id 填进 wrangler.toml
+> wrangler d1 execute chinastudyfree-db --remote --file=./schema.sql
+> wrangler deploy
+> ```
 
 ### 8.1 Docker 镜像（CI 已验证，本机无 Docker CLI/守护进程）
 

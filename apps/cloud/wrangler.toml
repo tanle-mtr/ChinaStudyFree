@@ -1,0 +1,15 @@
+name = "chinastudyfree-cloud"
+main = "src/index.ts"
+# workerd 本地二进制支持的最新日期（2026-10-26）；用更早的兼容日期不影响本 Worker 用到的 API
+compatibility_date = "2026-10-26"
+
+# D1 数据库：云端存档同步 + 班级聚合
+[[d1_databases]]
+binding = "DB"
+database_name = "chinastudyfree-db"
+database_id = "1e032b17-66b6-4a4b-9dc0-4377c94b4fba"
+
+# 生产域名可选：配置后 Worker 挂在 chinastudy-cloud.<account>.workers.dev
+# 自定义域名可在 Cloudflare Dashboard 绑定
+[observability]
+enabled = true
