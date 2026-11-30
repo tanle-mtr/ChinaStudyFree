@@ -1,0 +1,72 @@
+/**
+ * 文档站过渡动画（全局、克制、尊重系统减弱动画偏好）
+ * 只作用于交互元素，不改变 Press 的布局与配色。
+ */
+
+/* 所有可点击元素：颜色 / 背景 / 边框 / 阴影 / 位移平滑过渡 */
+a,
+button,
+[role='button'],
+summary,
+input[type='checkbox'],
+input[type='submit'] {
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+}
+
+/* 导航 / 侧边栏 / 页脚链接：轻微上浮 + 主色反馈 */
+a:hover {
+  transform: translateY(-1px);
+}
+
+a:active,
+button:active,
+[role='button']:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Press 的 hero 按钮已有自身 transition，这里只补 hover 抬升 */
+.press-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgb(24 144 255 / 22%);
+}
+
+/* 搜索弹层 / 下拉菜单：淡入 + 轻微缩放 */
+[class*='search'] [class*='modal'],
+[class*='dropdown'],
+[class*='menu'] {
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 深浅色切换（主题用 View Transition，这里给不支持的浏览器兜底） */
+html,
+body {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+/* 尊重系统「减少动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  a,
+  button,
+  [role='button'],
+  summary,
+  input,
+  html,
+  body,
+  .press-button {
+    transition: none !important;
+  }
+  a:hover,
+  .press-button:hover {
+    transform: none;
+  }
+}
