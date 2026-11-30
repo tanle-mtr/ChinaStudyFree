@@ -36,6 +36,7 @@
     "icons:android": "python scripts/gen-android-icons.py"
   },
   "dependencies": {
+    "typescript": "^6.0.3",
     "ws": "^8.23.0"
   },
   "overrides": {

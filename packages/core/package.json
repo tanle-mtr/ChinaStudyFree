@@ -34,10 +34,10 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
-    "typescript": "^5.7.3",
+    "typescript": "^6.0.3",
     "vitest": "^3.0.5"
   }
 }

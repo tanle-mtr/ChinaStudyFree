@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence, useAnimation, useReducedMotion, type MotionStyle } from "framer-motion";
+import { motion, AnimatePresence, useAnimation, useReducedMotion } from "framer-motion";
 import dynamic from "next/dynamic";
 import {
   Close,
@@ -258,10 +258,7 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
   const hearts = useProgressStore(s => s.hearts);
   const gems = useProgressStore(s => s.gems);
   const backdropId = useProgressStore(s => s.equippedBackdrop);
-  // 注意类型：framer-motion 的 style 期望 MotionStyle，不是 React.CSSProperties。
-  // @types/react 19.3 起 CSSProperties 多了 pathLength（可为 "none"），
-  // 与 MotionStyle 的 pathLength（只接受 number/MotionValue）不兼容，故这里用 MotionStyle。
-  const backdropStyle = useMemo<MotionStyle>(() => {
+  const backdropStyle = useMemo<React.CSSProperties>(() => {
     const item = getCosmeticById(backdropId) as LessonBackdrop | undefined;
     if (!item || item.type !== "lesson_backdrop") {
       return { background: "#F7F7F7" };
