@@ -27,7 +27,7 @@
  *       读取，决定要不要叠加帽子/眼镜/配饰 SVG。
  */
 
-import { motion, useAnimation, useReducedMotion, type MotionStyle } from "framer-motion";
+import { motion, useAnimation, useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { MascotSkinOverlay } from "./MascotSkinOverlay";
 import { useProgressStore } from "@/store/progress";
@@ -174,7 +174,7 @@ export function Mascot({
           rx="9"
           ry="15"
           fill={PANDA_BLACK}
-          style={{ originX: "60px", originY: "78px" } as MotionStyle}
+          style={{ originX: "60px", originY: "78px" } as React.CSSProperties}
           animate={armControls}
           transform={mood === "wave" ? "rotate(-40 22 78)" : undefined}
         />
