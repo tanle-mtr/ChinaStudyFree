@@ -24,4 +24,7 @@ features:
   - icon: i-ri:cloud-off-line
     title: 离线优先
     details: 音频、课本页、故事图打包进静态产物，无网也能学。
+  - icon: i-ri:download-line
+    title: 开箱即用
+    details: Windows / 安卓安装包已发布，下载即装，无需配置环境。
 ---

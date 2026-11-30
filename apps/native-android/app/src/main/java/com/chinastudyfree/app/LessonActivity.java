@@ -35,9 +35,19 @@ public class LessonActivity extends Activity {
     private JSONArray questions;
     private int total;
 
-    /** 课前教学卡片的页码与内容（每组 = {标题, 正文}） */
+    /** 课前教学卡片的页码与内容 */
     private int introPage = 0;
-    private final List<String[]> introPages = new ArrayList<>();
+    private final List<IntroPage> introPages = new ArrayList<>();
+
+    /** 教学页：标题 + 正文 + 矢量图标类型（不使用 emoji） */
+    private static final class IntroPage {
+        final String title;
+        final String body;
+        final int icon;
+        IntroPage(String title, String body, int icon) {
+            this.title = title; this.body = body; this.icon = icon;
+        }
+    }
 
     private int currentIndex = 0;
     private int answeredCount = 0;
@@ -120,13 +130,13 @@ public class LessonActivity extends Activity {
         String tips = Data.s(k, "tips").trim();
         JSONArray mistakes = Data.arr(k, "common_mistakes");
 
-        if (!concept.isEmpty()) introPages.add(new String[]{ "📖 这是什么？", concept });
-        if (!formula.isEmpty()) introPages.add(new String[]{ "🔑 记住这个", formula });
+        if (!concept.isEmpty()) introPages.add(new IntroPage("这是什么？", concept, LessonIconDrawable.BOOK));
+        if (!formula.isEmpty()) introPages.add(new IntroPage("记住这个", formula, LessonIconDrawable.KEY));
         for (int i = 0; i < mistakes.length(); i++) {
             String m = mistakes.optString(i, "").trim();
-            if (!m.isEmpty()) introPages.add(new String[]{ "⚠️ 容易错", m });
+            if (!m.isEmpty()) introPages.add(new IntroPage("容易错", m, LessonIconDrawable.WARN));
         }
-        if (!tips.isEmpty()) introPages.add(new String[]{ "💡 小妙招", tips });
+        if (!tips.isEmpty()) introPages.add(new IntroPage("小妙招", tips, LessonIconDrawable.BULB));
 
         if (introPages.isEmpty()) { renderQuestion(0); return; }
         introPage = 0;
@@ -136,7 +146,7 @@ public class LessonActivity extends Activity {
     /** 渲染当前教学卡片 */
     private void renderIntroPage() {
         bodyContainer.removeAllViews();
-        String[] page = introPages.get(introPage);
+        IntroPage page = introPages.get(introPage);
         int totalPages = introPages.size();
         boolean last = introPage == totalPages - 1;
 
@@ -151,9 +161,17 @@ public class LessonActivity extends Activity {
         bodyContainer.addView(Ui.gap(this, 16));
 
         LinearLayout card = Ui.card(this, R.color.brandPale, 20);
-        card.addView(Ui.tv(this, page[0], 19, R.color.brandDark, true));
+        TextView heading = Ui.tv(this, page.title, 19, R.color.brandDark, true);
+        // 矢量图标代替 emoji：与 Web 端 icons.tsx 同样的线性风格
+        int iconSize = Ui.dp(this, 22);
+        LessonIconDrawable icon = new LessonIconDrawable(
+                Ui.color(this, R.color.brandDark), page.icon);
+        icon.setBounds(0, 0, iconSize, iconSize);
+        heading.setCompoundDrawables(icon, null, null, null);
+        heading.setCompoundDrawablePadding(Ui.dp(this, 10));
+        card.addView(heading);
         card.addView(Ui.gap(this, 12));
-        card.addView(Ui.tv(this, page[1], 16, R.color.ink, false));
+        card.addView(Ui.tv(this, page.body, 16, R.color.ink, false));
         bodyContainer.addView(card);
 
         bodyContainer.addView(Ui.gap(this, 24));
@@ -257,7 +275,14 @@ public class LessonActivity extends Activity {
             String point = Data.s(knowledge, "point").trim();
             if (!point.isEmpty()) {
                 LinearLayout kc = Ui.card(this, R.color.brandPale, 12);
-                kc.addView(Ui.tv(this, "📌 " + point, 13, R.color.brandDark, false));
+                TextView label = Ui.tv(this, point, 13, R.color.brandDark, false);
+                int iconSize = Ui.dp(this, 16);
+                LessonIconDrawable pin = new LessonIconDrawable(
+                        Ui.color(this, R.color.brandDark), LessonIconDrawable.BOOK);
+                pin.setBounds(0, 0, iconSize, iconSize);
+                label.setCompoundDrawables(pin, null, null, null);
+                label.setCompoundDrawablePadding(Ui.dp(this, 6));
+                kc.addView(label);
                 bodyContainer.addView(kc);
             }
         }

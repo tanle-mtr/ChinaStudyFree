@@ -23,6 +23,8 @@ export default defineValaxyConfig<PressTheme.Config>({
       { text: '指南', link: '/guide/' },
       { text: '架构', link: '/architecture/' },
       { text: '构建', link: '/build/' },
+      { text: '下载', link: '/download/' },
+      { text: '赞助', link: '/sponsor/' },
       { text: '贡献', link: '/contributing/' },
     ],
 
@@ -43,6 +45,12 @@ export default defineValaxyConfig<PressTheme.Config>({
         { text: '桌面端 (Tauri)', link: 'desktop' },
         { text: '移动端 (Capacitor)', link: 'mobile' },
         { text: 'Docker 部署', link: 'docker' },
+      ] }] },
+      '/download/': { base: '/download/', items: [{ text: '下载', items: [
+        { text: '安装包', link: '' },
+      ] }] },
+      '/sponsor/': { base: '/sponsor/', items: [{ text: '赞助', items: [
+        { text: '支持项目', link: '' },
       ] }] },
       '/contributing/': { base: '/contributing/', items: [{ text: '贡献', items: [
         { text: '如何参与', link: '' },
