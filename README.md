@@ -288,6 +288,8 @@ npm run dev:server          # http://localhost:8787
 | 21 | **先教学、后答题**（不再一进去就答题） | ✅ 已完成：Web 构建期用大纲 `description` + 题目解析为每节课补齐 `knowledge`（含单元挑战的复习卡），覆盖率 **38.6% → 100%**（3412/3412）；原生安卓修复 `prepare-data.mjs` 把对象写成 `"[object Object]"` 的缺陷，`LessonActivity` 新增逐屏教学卡（核心概念 / 规律 / 易错 / 小贴士），翻完才进入第一题 |
 | 22 | **离线语音包可下载**（原站死链 + 镜像全失效） | ✅ 已完成：根因是 Release 里**从未发布** `ChinaStudyFree-Offline-TTS.zip`（写死 v3.2.0）。现用 GitHub 永久链接 `releases/latest/download/...` 免写版本号；新增免费 EdgeTTS 批量脚本 `scripts/tts/generate-edge-audio.mjs`（零 Key，491 条精选音频，5.1MB）并已发布到 v3.4.0 Release；下载器改用 Range GET 识别伪装 200、镜像扩到 7 个；`node scripts/check-tts-sources.mjs` 实测原站 + gh-proxy.com 可用 |
 | 23 | **软件检查更新**（原站 / 镜像自动下载） | ✅ 已完成（安卓）：新增 `UpdateManager.java`，查 GitHub latest Release、按 major.minor.patch 比较版本；命中新包后用 `MirrorDownloader` 原站+镜像测速，系统 `DownloadManager` 后台下载 APK（不申请安装权限），设置页新增「检查更新」卡片，网络失败给 Releases 手动入口 |
+| 24 | **离线语音包 / 检查更新扩展到 Web + 桌面端** | ✅ 已验证：个人中心新增「离线语音包」卡片（GitHub API 解析资产 → 原站+镜像并发测速 → 原生 `DecompressionStream` 解压 zip → 写入 Service Worker 的 `/audio/` 缓存；CORS 不可用时可从本地 zip 安装）与「检查更新」卡片（`lib/update.ts` 比较 latest Release；桌面/手机跳转 Releases 下载安装包），与安卓同功能 |
+| 25 | iOS 端检查更新 + 离线语音包入口 | 🟡 代码就绪：iOS 交付端（Capacitor）`webDir` 从旧 `apps/lite/dist` 切到 `apps/web/out`，与 Web/桌面同源，两项功能在 IPA 中同样可用；CI iOS job 同步改用 `build:web`。另外在 `upstream` 原生工程补了 `UpdateManager.swift` 与设置页入口（该目录被 gitignore，不参与交付构建）。本机无 Xcode，IPA 需 macOS CI 验证 |
 
 > 当前数据规模：**148 本教材 / 2820 节课程 / 7946 道题**（小学 64 本 · 初中 50 本 · 高中 29 本 · 大学 5 本；其中多版本书 20 本）。
 

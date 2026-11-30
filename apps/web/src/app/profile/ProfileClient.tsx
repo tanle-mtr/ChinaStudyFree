@@ -30,6 +30,8 @@ import {
 } from "@/components/icons";
 import { ThemeModeToggle } from "@/components/ThemeModeToggle";
 import { StorageManagerCard } from "@/components/StorageManagerCard";
+import { OfflineAudioCard } from "@/components/OfflineAudioCard";
+import { UpdateCard } from "@/components/UpdateCard";
 import { playSfx } from "@/lib/sfx";
 import { haptic } from "@/lib/haptic";
 
@@ -282,6 +284,12 @@ export function ProfileClient() {
 
         {/* 💾 数据 · 存档备份（E2）：导出 / 导入，BackupEnvelope v1 双端互通 */}
         <BackupSection />
+
+        {/* 离线语音包：与安卓端同功能，装好后断网也能听真人朗读 */}
+        <OfflineAudioCard />
+
+        {/* 检查更新：与安卓端同功能，查 GitHub latest Release */}
+        <UpdateCard />
 
         {/* 🧹 存储与缓存：清理离线缓存，释放浏览器占用（不影响学习进度） */}
         <StorageManagerCard />

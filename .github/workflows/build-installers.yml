@@ -201,9 +201,10 @@ jobs:
           retention-days: 30
 
   # ───────────────────────── iOS（Capacitor）─────────────────────────
-  # 注意：apps/mobile/ios/ 与 apps/lite/dist/ 都被 .gitignore 忽略，干净 checkout 里
-  # 两者都不存在。必须先 build:data → build:lite 生成静态站，再 cap add ios 创建平台工程，
-  # 最后 cap sync ios 拷贝资源 —— 原流程直接 cap sync 必然失败。
+  # 注意：apps/mobile/ios/ 与 apps/web/out/ 都被 .gitignore 忽略，干净 checkout 里
+  # 两者都不存在。必须先 build:data → build:web 生成完整静态站（与 Web/桌面同源，
+  # 含离线语音包、检查更新等能力），再 cap add ios 创建平台工程，最后 cap sync ios
+  # 拷贝资源 —— 原流程直接 cap sync 必然失败。
   ios:
     name: iOS IPA（可选签名）
     runs-on: macos-14
@@ -219,10 +220,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: 生成静态站产物（apps/lite/dist）
+      - name: 生成静态站产物（apps/web/out，与 Web/桌面同源）
         run: |
           npm run build:data
-          npm run build:lite
+          npm run build:web
       - name: 创建 iOS 平台工程并同步资源
         working-directory: apps/mobile
         run: |
