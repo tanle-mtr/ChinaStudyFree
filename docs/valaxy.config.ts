@@ -1,0 +1,84 @@
+import type { PressTheme } from 'valaxy-theme-press'
+import { defineValaxyConfig } from 'valaxy'
+
+export default defineValaxyConfig<PressTheme.Config>({
+  // Vite 8 内置 devtools 插件与 @devframes/hub 在本机组合下初始化失败（DTK0014），
+  // 文档站不需要它，直接关闭；不影响 Valaxy 自身的 devtools 入口。
+  vite: {
+    devtools: false,
+  },
+  siteConfig: {
+    title: '聪聪学堂 文档',
+    url: 'https://chinastudy.tanle.cc.cd',
+    description: 'ChinaStudyFree 多端 AI 学习平台 · 四端 / 四学段 · 免费公益',
+    search: { enable: true, provider: 'local' },
+    lastUpdated: true,
+    languages: ['zh-CN', 'en'],
+  },
+  theme: 'press',
+  themeConfig: {
+    logo: '/favicon.svg',
+
+    nav: [
+      { text: '指南', link: '/guide/' },
+      { text: '架构', link: '/architecture/' },
+      { text: '构建', link: '/build/' },
+      { text: '贡献', link: '/contributing/' },
+    ],
+
+    sidebar: {
+      '/guide/': { base: '/guide/', items: [{ text: '指南', items: [
+        { text: '项目简介', link: '' },
+        { text: '快速开始', link: 'getting-started' },
+        { text: '本地开发', link: 'local-development' },
+      ] }] },
+      '/architecture/': { base: '/architecture/', items: [{ text: '架构', items: [
+        { text: '总览', link: '' },
+        { text: '四端设计', link: 'four-platforms' },
+        { text: 'Monorepo 结构', link: 'monorepo' },
+        { text: 'AI 后端', link: 'ai-server' },
+      ] }] },
+      '/build/': { base: '/build/', items: [{ text: '构建与打包', items: [
+        { text: 'Web 静态站', link: 'web' },
+        { text: '桌面端 (Tauri)', link: 'desktop' },
+        { text: '移动端 (Capacitor)', link: 'mobile' },
+        { text: 'Docker 部署', link: 'docker' },
+      ] }] },
+      '/contributing/': { base: '/contributing/', items: [{ text: '贡献', items: [
+        { text: '如何参与', link: '' },
+        { text: '代码规约', link: 'code-style' },
+        { text: '黄金向量测试', link: 'golden-vector-tests' },
+      ] }] },
+    },
+
+    editLink: {
+      pattern: 'https://github.com/tanle-mtr/ChinaStudyFree/edit/main/docs/pages/:path',
+      text: '编辑此页',
+    },
+
+    footer: {
+      message: 'Released under the MIT License.',
+      copyright: 'Copyright © 2026 聪聪学堂 / ChinaStudyFree',
+    },
+
+    colors: {
+      primary: '#1890ff',
+    },
+
+    // 保持与 OpenList 文档站一致的克制风格：不添加社交图标
+    socialLinks: [],
+
+    locales: {
+      root: {
+        label: '简体中文',
+        lang: 'zh-CN',
+        link: '/',
+      },
+      en: {
+        label: 'English',
+        lang: 'en',
+        link: '/en/',
+      },
+    },
+  },
+})

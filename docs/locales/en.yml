@@ -1,0 +1,24 @@
+nav:
+  guide: Guide
+  architecture: Architecture
+  build: Build
+  contributing: Contributing
+
+search:
+  placeholder: Search documentation
+  noResults: No results found
+
+page:
+  edit: Edit this page
+  lastUpdated: Last updated
+  prev: Previous
+  next: Next
+  outline: On this page
+
+home:
+  getStarted: Get Started
+  viewGithub: GitHub
+
+footer:
+  message: Released under the MIT License.
+  copyright: Copyright © 2026 聪聪学堂 / ChinaStudyFree

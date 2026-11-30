@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="聪聪学堂">
+  <rect width="48" height="48" rx="10" fill="#1890ff"/>
+  <path d="M9 13.5c4.6-1.6 8.9-1.4 13.2.9v22c-4.3-2.3-8.6-2.5-13.2-.9z" fill="#fff" opacity=".95"/>
+  <path d="M39 13.5c-4.6-1.6-8.9-1.4-13.2.9v22c4.3-2.3 8.6-2.5 13.2-.9z" fill="#fff" opacity=".75"/>
+  <path d="M24 15.5v21" stroke="#1890ff" stroke-width="1.6"/>
+  <path d="m24 9 1.6 3.4 3.7.5-2.7 2.6.7 3.7L24 17.2l-3.3 2 .7-3.7-2.7-2.6 3.7-.5z" fill="#ffd666"/>
+</svg>

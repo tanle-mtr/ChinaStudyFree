@@ -344,7 +344,7 @@ npx cap open ios                          # 用 Xcode 打开，配置签名后 A
 
 同时感谢所有提交议题（[#18](https://github.com/tanle-mtr/ChinaStudyFree/issues/18)、[#20](https://github.com/tanle-mtr/ChinaStudyFree/issues/20) 等）帮助定位安卓白屏问题的用户，以及上游项目与教材作者（见下方许可证说明）。
 
-完整贡献者名单（含内容与数据致谢）见 **[CONTRIBUTORS.md](CONTRIBUTORS.md)**。两位 PR 贡献者已受邀成为仓库协作者，欢迎一起参与后续迭代。
+完整贡献者名单（含内容与数据致谢）见 **[CONTRIBUTORS.md](CONTRIBUTORS.md)**。
 
 ## 十、许可证
 

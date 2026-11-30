@@ -1,0 +1,27 @@
+---
+layout: home
+title: 聪聪学堂 文档
+
+hero:
+  name: 聪聪学堂
+  text: 四端统一的免费 AI 学习平台
+  tagline: Web / Windows / 安卓 / iOS · 小学到大学 · 离线可用 · 完全公益
+  actions:
+    - theme: brand
+      text: 快速开始
+      link: /guide/getting-started
+    - theme: alt
+      text: GitHub
+      link: https://github.com/tanle-mtr/ChinaStudyFree
+
+features:
+  - icon: i-ri:device-line
+    title: 四端统一
+    details: 单一 Web 源码，通过 Tauri 和 Capacitor 覆盖桌面与移动端。
+  - icon: i-ri:book-open-line
+    title: 全学段覆盖
+    details: 小学 / 初中 / 高中 / 大学，教材与小课全内置。
+  - icon: i-ri:cloud-off-line
+    title: 离线优先
+    details: 音频、课本页、故事图打包进静态产物，无网也能学。
+---

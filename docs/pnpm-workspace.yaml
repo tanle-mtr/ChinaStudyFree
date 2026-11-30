@@ -1,0 +1,4 @@
+# pnpm 11 默认阻止依赖构建脚本；Valaxy 依赖 esbuild / @parcel/watcher 的原生二进制
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true

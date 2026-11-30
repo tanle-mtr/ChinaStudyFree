@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.valaxy/
+
+# Valaxy 的 RSS 插件构建时同时写入 public/ 与 dist/，public 下的是产物
+public/atom.xml
+public/feed.json
+public/feed.xml
+
+.vercel
+.env*

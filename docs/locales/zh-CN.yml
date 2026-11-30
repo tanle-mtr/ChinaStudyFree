@@ -1,0 +1,24 @@
+nav:
+  guide: 指南
+  architecture: 架构
+  build: 构建
+  contributing: 贡献
+
+search:
+  placeholder: 搜索文档
+  noResults: 没有找到相关内容
+
+page:
+  edit: 编辑此页
+  lastUpdated: 最后更新于
+  prev: 上一篇
+  next: 下一篇
+  outline: 本页目录
+
+home:
+  getStarted: 快速开始
+  viewGithub: GitHub
+
+footer:
+  message: 依据 MIT 许可证发布
+  copyright: Copyright © 2026 聪聪学堂 / ChinaStudyFree
