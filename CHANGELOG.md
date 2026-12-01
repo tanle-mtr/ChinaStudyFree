@@ -2,6 +2,22 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.5.1] — 2026-12-01
+
+**云端后端上线**：Cloudflare Workers + D1 实现跨设备同步与班级报告，并接入 GitHub 登录。
+
+### 新增
+- **云端存档同步**（`apps/cloud/`）：`/api/snapshot` 上传/下载/删除，同步码 SHA-256 存储、`updatedAt` 乐观锁；`BackupEnvelope v1` 透传兼容。
+- **GitHub 登录**：OAuth 授权 + HMAC-SHA256 签名 HttpOnly cookie（30 天），只取公开 id/login/avatar，不申请 scope、不存 token；登录后可「绑定同步码」迁移旧存档。
+- **自动云同步**：Web「我的」页开关，进度/积分任一变动防抖 2 秒上传；离线失败静默降级。
+- **班级报告**：建班/加入/我的班级/聚合报告，只返回统计不暴露个人存档。
+- **文档站扩充**：新增「功能」栏目（教学理念/离线语音/云同步/班级报告）与 FAQ、隐私页，18 → 24 页。
+
+### 变更
+- API 域名统一为 `api.tanle.cc.cd`（与文档站/App 同站，cookie 可跨子域生效）；旧 `chinastudy-api.tanle.xyz` 已解绑。`*.workers.dev` 保留兜底。
+- D1 schema 升级到 v2：`identity_hash` 统一身份（GitHub = `sha256('gh:'+id)`，匿名 = `sha256(同步码)`），新增 `github_users` 表。
+- README 第七章两个后端 ⬜ 项改为 ✅。
+
 ## [3.5.0] — 2026-11-30
 
 **三端功能对齐**：把安卓端的离线语音包与检查更新补齐到 Web / 桌面 / iOS。

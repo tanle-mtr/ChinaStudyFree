@@ -72,6 +72,16 @@ function makeClassCode(): string {
   return [...bytes].map(b => alphabet[b % alphabet.length]).join("");
 }
 
+/** 前端与 API 同站时设置父域，让 fetch 能自动带上 HttpOnly cookie */
+function cookieDomainFor(origin: string): string | undefined {
+  try {
+    const host = new URL(origin).hostname;
+    if (host.endsWith(".tanle.cc.cd") || host === "tanle.cc.cd") return "tanle.cc.cd";
+    if (host.endsWith(".tanle.xyz") || host === "tanle.xyz") return "tanle.xyz";
+  } catch { /* 无 Origin 时不设 Domain */ }
+  return undefined;
+}
+
 function looksLikeEnvelope(value: unknown): value is { schema: string; version: number; data: object } {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
@@ -127,7 +137,18 @@ export default {
         if (!env.GITHUB_CLIENT_ID || !env.SESSION_SECRET) {
           return fail("GitHub 登录尚未配置（缺少 Client ID / Session Secret）", 503);
         }
-        return json({ ok: true, url: await githubAuthorizeUrl(env, origin) });
+        // 前端把自己的站点 origin 作为 front 传入，登录完成后回跳到它；
+        // 本地开发（127.0.0.1）与线上域名都能用同一套后端。
+        const rawFront = url.searchParams.get("front") ?? "";
+        let front = "https://chinastudy.tanle.cc.cd";
+        if (rawFront) {
+          try {
+            const u = new URL(rawFront);
+            // 只允许 http(s)，避免 javascript: 等危险协议
+            if (u.protocol === "http:" || u.protocol === "https:") front = u.origin;
+          } catch { /* 非法值用默认文档站 */ }
+        }
+        return json({ ok: true, url: await githubAuthorizeUrl(env, origin, front) });
       }
       if (path === "/api/auth/github/callback" && request.method === "GET") {
         return await githubCallback(request, env, origin);
@@ -142,7 +163,9 @@ export default {
         });
       }
       if (path === "/api/auth/logout" && request.method === "POST") {
-        return json({ ok: true }, 200, { "Set-Cookie": clearCookie() });
+        // 清除时要带与签发时相同的 Domain，否则清不掉跨子域 cookie
+        const origin = request.headers.get("Origin") ?? "";
+        return json({ ok: true }, 200, { "Set-Cookie": clearCookie(cookieDomainFor(origin)) });
       }
       // 绑定：把匿名同步码的存档迁移到当前 GitHub 身份（不删除原档）
       if (path === "/api/auth/bind" && request.method === "POST") {
@@ -177,13 +200,14 @@ async function githubCallback(request: Request, env: Env, origin: string): Promi
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state") ?? "";
   const error = url.searchParams.get("error");
-  // 前端地址：用回调请求同源的前端域名（默认文档站），可通过 ?front= 指定
-  const front = url.searchParams.get("front") || "https://chinastudy.tanle.cc.cd";
+  // 回跳地址从签名 state 中取（start 时由前端传入），防止开放重定向
+  const stateCheck = env.SESSION_SECRET ? await verifyStateAsync(state, env.SESSION_SECRET) : { ok: false, front: null };
+  const front = stateCheck.front || "https://chinastudy.tanle.cc.cd";
 
   if (error || !code) {
     return Response.redirect(`${front}/profile/?login=error&reason=${encodeURIComponent(error ?? "no_code")}`, 302);
   }
-  if (!env.SESSION_SECRET || !(await verifyStateAsync(state, env.SESSION_SECRET))) {
+  if (!env.SESSION_SECRET || !stateCheck.ok) {
     return Response.redirect(`${front}/profile/?login=error&reason=bad_state`, 302);
   }
 
@@ -201,13 +225,16 @@ async function githubCallback(request: Request, env: Env, origin: string): Promi
         login = excluded.login, avatar_url = excluded.avatar_url, last_seen = excluded.last_seen
     `).bind(String(user.id), user.login, user.avatar_url, now(), now()).run();
 
-    const secure = new URL(front).protocol === "https:";
+    const frontUrl = new URL(front);
+    const secure = frontUrl.protocol === "https:";
+    // 跨子域共享 cookie：前端与 API 同站时设置父域，确保 XHR/fetch 能自动带上
+    const cookieDomain = cookieDomainFor(front);
     // Workers 的 Response.redirect 不接受自定义头，手动构造 302 才能带 Set-Cookie
     return new Response(null, {
       status: 302,
       headers: {
         Location: `${front}/profile/?login=ok`,
-        "Set-Cookie": sessionCookie(token, secure),
+        "Set-Cookie": sessionCookie(token, secure, cookieDomain),
       },
     });
   } catch (e) {

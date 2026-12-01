@@ -317,7 +317,7 @@ npm run dev:server          # http://localhost:8787
 ### 8.0 云端后端（Cloudflare Workers + D1，已上线）
 
 > ✅ **待做的后端能力已用 Cloudflare 免费额度实现并上线**：
-> - **服务**：`https://chinastudy-api.tanle.xyz`（自定义域名，走 CF CDN，国内可直连；`*.workers.dev` 在国内常被墙，已作为兜底保留）
+> - **服务**：`https://api.tanle.cc.cd`（与文档站/App 同站，HttpOnly cookie 才能跨子域生效；走 CF CDN，国内可直连；`*.workers.dev` 在国内常被墙，保留作兜底）
 > - **数据库**：D1 `chinastudyfree-db`，四张表（snapshots / github_users / classes / class_members）
 > - **接口**：
 >   - `/api/health`
@@ -337,7 +337,7 @@ npm run dev:server          # http://localhost:8787
 > 2. 填写：
 >    - Application name：`ChinaStudyFree Cloud Learning`
 >    - Homepage URL：`https://chinastudy.tanle.cc.cd/`
->    - Authorization callback URL：`https://chinastudy-api.tanle.xyz/api/auth/github/callback`
+>    - Authorization callback URL：`https://api.tanle.cc.cd/api/auth/github/callback`
 >    - 不勾选任何 scope（只取公开资料）
 > 3. 创建后复制 **Client ID**，点 **Generate a new client secret** 复制 **Client secret**
 > 4. 在 `apps/cloud/` 执行（Secret 只进 CF，不入库、不进代码）：
@@ -360,7 +360,7 @@ npm run dev:server          # http://localhost:8787
 > wrangler d1 execute chinastudyfree-db --remote --file=./schema.sql
 > wrangler secret put SESSION_SECRET
 > # 按上面步骤配置 GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
-> wrangler deploy --domain chinastudy-api.tanle.xyz
+> wrangler deploy --domain api.tanle.cc.cd
 > ```
 
 ### 8.1 Docker 镜像（CI 已验证，本机无 Docker CLI/守护进程）

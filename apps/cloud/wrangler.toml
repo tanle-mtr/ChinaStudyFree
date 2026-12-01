@@ -3,9 +3,10 @@ main = "src/index.ts"
 # workerd 本地二进制支持的最新日期（2026-10-26）；用更早的兼容日期不影响本 Worker 用到的 API
 compatibility_date = "2026-10-26"
 
-# 自定义域名（走 Cloudflare CDN，国内可直连）+ 保留 workers.dev 兜底
+# 自定义域名 api.tanle.cc.cd（与文档站/App 同站，cookie 才能跨子域生效）
+# 走 Cloudflare CDN，国内可直连；workers.dev 保留作兜底
 routes = [
-  { pattern = "chinastudy-api.tanle.xyz/*", zone_name = "tanle.xyz" },
+  { pattern = "api.tanle.cc.cd/*", zone_name = "tanle.cc.cd" },
 ]
 workers_dev = true
 

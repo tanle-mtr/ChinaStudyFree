@@ -8,13 +8,14 @@
  *   2. 匿名同步码：用户自设，服务端只存 SHA-256，兼容无 GitHub 账号的场景。
  *
  * 所有请求失败只返回错误文案，不抛到 UI 之外；无网络时 App 照常学习。
- * API 地址用自定义域名 chinastudy-api.tanle.xyz（Cloudflare CDN，国内可直连）。
+ * API 地址用同站域名 api.tanle.cc.cd（与 App/文档站同 eTLD+1，cookie 才能跨子域携带）。
  */
 
 import type { BackupEnvelope } from "@cstf/core/backup";
 
 const CODE_KEY = "csf-cloud-code";
-const API_BASE = "https://chinastudy-api.tanle.xyz";
+// 与 App / 文档站同站（*.tanle.cc.cd），HttpOnly cookie 才能随 fetch 自动携带
+const API_BASE = "https://api.tanle.cc.cd";
 
 export type CloudUser = { id: string; login: string; avatar: string };
 export type AuthState = {
@@ -108,7 +109,9 @@ export async function getAuthState(): Promise<AuthState> {
 
 /** 跳转到 GitHub 授权页（当前页作为登录完成后返回的入口） */
 export async function beginGithubLogin(): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/auth/github/start`, {
+  // 把当前站点 origin 传给后端并写进签名 state，登录完成后回跳到这里；
+  // 本地开发(127.0.0.1)与线上域名都能用同一套 OAuth 后端。
+  const res = await fetch(`${API_BASE}/api/auth/github/start?front=${encodeURIComponent(window.location.origin)}`, {
     credentials: credentials(),
     signal: timeoutSignal(12000),
   });

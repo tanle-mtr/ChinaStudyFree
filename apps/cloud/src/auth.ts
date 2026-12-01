@@ -124,28 +124,42 @@ export async function sessionFromRequest(request: Request, env: AuthEnv): Promis
   return verifySession(token, env.SESSION_SECRET);
 }
 
-export function sessionCookie(token: string, secure: boolean): string {
+export function sessionCookie(token: string, secure: boolean, domain?: string): string {
   return [
     `${COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
     secure ? "Secure" : "",
+    // 跨子域共享（如 app.tanle.cc.cd ↔ api.tanle.cc.cd）时需显式 Domain；
+    // 不传则只在当前 API 主机生效，适合本地开发。
+    domain ? `Domain=${domain}` : "",
     `Max-Age=${SESSION_MAX_AGE}`,
   ].filter(Boolean).join("; ");
 }
 
-export function clearCookie(): string {
-  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+export function clearCookie(domain?: string): string {
+  return [
+    `${COOKIE_NAME}=;`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    domain ? `Domain=${domain}` : "",
+    "Max-Age=0",
+  ].filter(Boolean).join(" ");
 }
 
 // ============================================================
 // OAuth 流程
 // ============================================================
 
-/** 授权页跳转（state 用时间戳+随机数签名，10 分钟有效） */
-export async function githubAuthorizeUrl(env: AuthEnv, origin: string): Promise<string> {
-  const stateBody = b64urlEncode(new TextEncoder().encode(JSON.stringify({ t: Date.now(), n: crypto.getRandomValues(new Uint32Array(1))[0] })));
+/** 授权页跳转（state 用时间戳+随机数+原始站点签名，10 分钟有效） */
+export async function githubAuthorizeUrl(env: AuthEnv, origin: string, front: string): Promise<string> {
+  const stateBody = b64urlEncode(new TextEncoder().encode(JSON.stringify({
+    t: Date.now(),
+    n: crypto.getRandomValues(new Uint32Array(1))[0],
+    f: front, // 登录完成后回跳的站点（本地开发 / 任意部署域名均可）
+  })));
   const state = `${stateBody}.${await sign(stateBody, env.SESSION_SECRET)}`;
   const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,
@@ -163,15 +177,15 @@ export function verifyState(state: string, secret: string): boolean {
   return parts[1].length > 10;
 }
 
-export async function verifyStateAsync(state: string, secret: string): Promise<boolean> {
+export async function verifyStateAsync(state: string, secret: string): Promise<{ ok: boolean; front: string | null }> {
   const parts = state.split(".");
-  if (parts.length !== 2) return false;
-  if (!(await verifySignature(parts[0], parts[1], secret))) return false;
+  if (parts.length !== 2) return { ok: false, front: null };
+  if (!(await verifySignature(parts[0], parts[1], secret))) return { ok: false, front: null };
   try {
-    const data = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0]))) as { t: number };
-    return Date.now() - data.t < STATE_MAX_AGE;
+    const data = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0]))) as { t: number; f?: string };
+    return { ok: Date.now() - data.t < STATE_MAX_AGE, front: data.f ?? null };
   } catch {
-    return false;
+    return { ok: false, front: null };
   }
 }
 
