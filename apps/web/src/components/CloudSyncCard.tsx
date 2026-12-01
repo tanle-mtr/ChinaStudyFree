@@ -47,6 +47,11 @@ export function CloudSyncCard() {
     // 登录后回调带 ?login=ok / ?login=error，给出明确反馈
     const params = new URLSearchParams(window.location.search);
     if (params.get("login") === "ok") {
+      // 关键：回调后必须重新拉登录态，否则卡片一直显示「未登录」，
+      // 自动同步 hook 也不会识别到 GitHub 身份。
+      void getAuthState()
+        .then(setAuth)
+        .catch(() => setAuth(null));
       toast.success("GitHub 登录成功，进度将自动同步", 3600);
       window.history.replaceState({}, "", window.location.pathname);
     } else if (params.get("login") === "error") {

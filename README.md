@@ -326,7 +326,7 @@ npm run dev:server          # http://localhost:8787
 >   - 班级：`/api/class` · `/join` · `/mine` · `/report`
 > - **身份**：GitHub 登录优先（cookie 自动带凭据，换设备登录即同步），同步码作匿名兼容/迁移入口
 > - **自动同步**：Web「我的」页开启开关后，进度/积分任一变动防抖 2 秒自动上传；离线失败静默降级
-> - **隐私**：GitHub 只取公开 id/login/avatar，不申请任何 scope、不存 access_token；会话 cookie HttpOnly + SameSite=Lax + Secure，HMAC-SHA256 签名；同步码只存哈希；班级报告只出聚合统计
+> - **隐私**：GitHub 只取公开 id/login/avatar，不申请任何 scope、不存 access_token；会话 cookie HttpOnly + HMAC-SHA256 签名；同站（Web/文档站 `*.tanle.cc.cd`）用 `SameSite=Lax + Domain=tanle.cc.cd`，跨站内嵌 Web（桌面 Tauri / 安卓 / iOS Capacitor / 本地开发）用 `SameSite=None; Secure`，确保各端 fetch 都能带上凭据；同步码只存哈希；班级报告只出聚合统计
 > - **离线优先**：全部是可选功能，不登录也不设同步码时 App 100% 离线可用
 >
 > #### 首次启用 GitHub 登录（一次性配置）

@@ -124,13 +124,19 @@ export async function sessionFromRequest(request: Request, env: AuthEnv): Promis
   return verifySession(token, env.SESSION_SECRET);
 }
 
-export function sessionCookie(token: string, secure: boolean, domain?: string): string {
+export function sessionCookie(
+  token: string,
+  secure: boolean,
+  domain?: string,
+  sameSite: "Lax" | "None" = "Lax",
+): string {
   return [
     `${COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
-    "SameSite=Lax",
-    secure ? "Secure" : "",
+    `SameSite=${sameSite}`,
+    // SameSite=None 必须配 Secure（桌面 Tauri / Capacitor 内嵌 Web 跨站场景）
+    secure || sameSite === "None" ? "Secure" : "",
     // 跨子域共享（如 app.tanle.cc.cd ↔ api.tanle.cc.cd）时需显式 Domain；
     // 不传则只在当前 API 主机生效，适合本地开发。
     domain ? `Domain=${domain}` : "",
@@ -138,12 +144,13 @@ export function sessionCookie(token: string, secure: boolean, domain?: string): 
   ].filter(Boolean).join("; ");
 }
 
-export function clearCookie(domain?: string): string {
+export function clearCookie(domain?: string, sameSite: "Lax" | "None" = "Lax"): string {
   return [
     `${COOKIE_NAME}=;`,
     "Path=/",
     "HttpOnly",
-    "SameSite=Lax",
+    `SameSite=${sameSite}`,
+    sameSite === "None" ? "Secure" : "",
     domain ? `Domain=${domain}` : "",
     "Max-Age=0",
   ].filter(Boolean).join(" ");

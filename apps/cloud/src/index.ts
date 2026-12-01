@@ -163,9 +163,12 @@ export default {
         });
       }
       if (path === "/api/auth/logout" && request.method === "POST") {
-        // 清除时要带与签发时相同的 Domain，否则清不掉跨子域 cookie
+        // 清除时 Domain / SameSite 必须与签发时一致，否则跨子域 cookie 清不掉
         const origin = request.headers.get("Origin") ?? "";
-        return json({ ok: true }, 200, { "Set-Cookie": clearCookie(cookieDomainFor(origin)) });
+        const cookieDomain = cookieDomainFor(origin);
+        return json({ ok: true }, 200, {
+          "Set-Cookie": clearCookie(cookieDomain, cookieDomain ? "Lax" : "None"),
+        });
       }
       // 绑定：把匿名同步码的存档迁移到当前 GitHub 身份（不删除原档）
       if (path === "/api/auth/bind" && request.method === "POST") {
@@ -227,14 +230,16 @@ async function githubCallback(request: Request, env: Env, origin: string): Promi
 
     const frontUrl = new URL(front);
     const secure = frontUrl.protocol === "https:";
-    // 跨子域共享 cookie：前端与 API 同站时设置父域，确保 XHR/fetch 能自动带上
+    // 同站（*.tanle.cc.cd）用 Lax + 父域；桌面 Tauri / Capacitor / 本地开发是跨站，
+    // 必须 SameSite=None; Secure 才能让浏览器在 fetch 时带上 cookie。
     const cookieDomain = cookieDomainFor(front);
+    const sameSite = cookieDomain ? "Lax" as const : "None" as const;
     // Workers 的 Response.redirect 不接受自定义头，手动构造 302 才能带 Set-Cookie
     return new Response(null, {
       status: 302,
       headers: {
         Location: `${front}/profile/?login=ok`,
-        "Set-Cookie": sessionCookie(token, secure, cookieDomain),
+        "Set-Cookie": sessionCookie(token, secure, cookieDomain, sameSite),
       },
     });
   } catch (e) {
