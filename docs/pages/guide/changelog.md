@@ -6,6 +6,21 @@ title: 更新日志
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.7.3] — 2026-12-02
+
+**修复「普通课程直接出题、看不到教学」的交付问题**。
+
+### 背景
+代码里两端早已实现「先教学后答题」（Web `IntroCard` / 安卓 `showKnowledgeIntro`），
+3412 节课也全部带教学字段。但 GitHub Release 最新资产仍停在 v3.5.0，
+用户装到的 APK 不含教学流程（或资产与代码不同步），于是表现为直接出题。
+
+### 变更
+- 新增 `scripts/validate-knowledge.mjs` + `npm run validate:knowledge`：
+  校验 Web 每课独立 JSON 与安卓整本 JSON 的教学字段完整，缺任一课即失败。
+- CI `data-build` job 增加该门禁，防止「教学数据丢失」和「Release 未带教学」回归。
+- 发布 v3.7.3，把含完整教学流程的新 APK 交付到 GitHub Release。
+
 ## [3.7.2] — 2026-12-02
 
 **性能优化与文档站扩充**。

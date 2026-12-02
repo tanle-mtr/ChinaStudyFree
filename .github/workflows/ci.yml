@@ -49,6 +49,11 @@ jobs:
         run: npm run build:data
       - name: 校验题目三定律（答案∈选项 / 无重复选项 / 判断合法）
         run: npm run validate:quizzes
+      - name: 校验「先教学后答题」数据完整（每课都有可展示的讲解）
+        run: |
+          # output/ 已由上面的 build:data 生成，这里只转换安卓数据（复用，不重复生成）
+          node apps/native-android/prepare-data.mjs
+          npm run validate:knowledge
 
   audit:
     name: 依赖安全审计

@@ -28,6 +28,7 @@
     "gen:coverage": "node scripts/gen-coverage-content.mjs",
     "coverage": "node scripts/coverage-report.mjs",
     "validate:quizzes": "node scripts/validate-quizzes.mjs",
+    "validate:knowledge": "node scripts/validate-knowledge.mjs",
     "tts:audio": "node scripts/tts/generate-audio.mjs",
     "tts:audio:dry": "node scripts/tts/generate-audio.mjs --dry-run",
     "package:offline": "bash scripts/package-offline.sh",
