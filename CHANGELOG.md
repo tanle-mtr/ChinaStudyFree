@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.7.0] — 2026-12-02
+
+**安卓原生端接入 GitHub 登录，四端身份与数据完全互通**。
+
+### 新增
+- **安卓 GitHub 登录**（v3.7.0，versionCode 18）：用系统浏览器走 OAuth（无 WebView），`chinastudyfree://oauth` deep link 回跳；新增 `OAuthCallbackActivity` 接收 token 并存本地；`CloudSync` 请求带 `Authorization: Bearer`，身份哈希与 Web 同为 `sha256("gh:"+id)`——**同一 GitHub 账号四端共用一份云端存档**。同步码保留作匿名兼容入口。
+- **Worker 支持 Bearer 鉴权**：`sessionFromRequest` 识别 `Authorization: Bearer`，`start/callback` 白名单支持 App deep link scheme（回调直接把 session token 交给 App，不设浏览器 cookie）。
+
 ## [3.6.0] — 2026-12-02
 
 **云存档与缓存管理四端对齐**：安卓原生补上云端同步，Web/桌面/iOS 缓存清理对齐安卓分类。

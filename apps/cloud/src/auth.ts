@@ -119,6 +119,12 @@ function parseCookies(request: Request): Record<string, string> {
 
 export async function sessionFromRequest(request: Request, env: AuthEnv): Promise<Session | null> {
   if (!env.SESSION_SECRET) return null;
+  // 原生 App（无浏览器 cookie）用 Authorization: Bearer <session token>
+  const auth = request.headers.get("Authorization") ?? "";
+  if (auth.startsWith("Bearer ")) {
+    const bare = auth.slice(7).trim();
+    if (bare) return verifySession(bare, env.SESSION_SECRET);
+  }
   const token = parseCookies(request)[COOKIE_NAME];
   if (!token) return null;
   return verifySession(token, env.SESSION_SECRET);

@@ -34,6 +34,14 @@
         <activity android:name=".AchievementsActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".SettingsActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".CloudSyncActivity" android:configChanges="orientation|screenSize|uiMode" />
+        <activity android:name=".OAuthCallbackActivity" android:exported="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="chinastudyfree" android:host="oauth" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

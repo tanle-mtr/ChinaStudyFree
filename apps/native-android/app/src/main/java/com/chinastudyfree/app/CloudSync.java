@@ -35,8 +35,13 @@ public final class CloudSync {
     private static final String API = "https://api.tanle.cc.cd";
     private static final String PREFS = "csf_cloud";
     private static final String KEY_CODE = "sync_code";
+    private static final String KEY_TOKEN = "github_token";     // GitHub 会话 token（Bearer）
+    private static final String KEY_LOGIN = "github_login";
     private static final String KEY_LAST_UPLOAD = "last_upload_at";
     private static final String KEY_LAST_REMOTE = "last_remote_at";
+
+    /** App OAuth 回跳 scheme（与 Worker 白名单一致） */
+    public static final String REDIRECT_URI = "chinastudyfree://oauth";
 
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "csf-cloud");
@@ -60,7 +65,33 @@ public final class CloudSync {
         return s == null ? "" : s.trim();
     }
 
-    public static boolean hasIdentity(Context c) { return getCode(c).length() >= 6; }
+    /** GitHub 登录态（优先于同步码） */
+    public static String getToken(Context c) {
+        String s = sp(c).getString(KEY_TOKEN, "");
+        return s == null ? "" : s.trim();
+    }
+
+    public static String getLogin(Context c) {
+        String s = sp(c).getString(KEY_LOGIN, "");
+        return s == null ? "" : s;
+    }
+
+    public static boolean isGithubLoggedIn(Context c) { return getToken(c).length() > 0; }
+
+    /** 保存 deep link 回跳带回的 token；清空 token 时同时清除同步码绑定 */
+    public static void saveGithubLogin(Context c, String token, String login) {
+        SharedPreferences.Editor e = sp(c).edit();
+        if (token == null || token.isEmpty()) {
+            e.remove(KEY_TOKEN).remove(KEY_LOGIN);
+        } else {
+            e.putString(KEY_TOKEN, token.trim()).putString(KEY_LOGIN, login == null ? "" : login);
+            e.remove(KEY_LAST_REMOTE); // 身份切换后云端时间戳失效
+        }
+        e.apply();
+    }
+
+    /** 是否已具备任一云端身份（GitHub 登录 或 同步码） */
+    public static boolean hasIdentity(Context c) { return isGithubLoggedIn(c) || getCode(c).length() >= 6; }
 
     public static void setCode(Context c, String code) {
         String v = code == null ? "" : code.trim();
@@ -93,12 +124,11 @@ public final class CloudSync {
 
     /** 下载存档：云端没有存档时回调 onError("云端还没有存档") */
     public static void download(final Context c, final Callback cb) {
-        final String code = getCode(c);
-        if (code.length() < 6) { cb.onError("请先设置同步码（至少 6 位）"); return; }
+        if (!hasIdentity(c)) { cb.onError("请先登录 GitHub 或设置同步码"); return; }
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
             try {
-                JSONObject res = request("GET", "/api/snapshot", null, code, 0);
+                JSONObject res = request(c, "GET", "/api/snapshot", null, 0);
                 long remoteAt = res.optLong("updatedAt", 0);
                 if (remoteAt > 0) sp(c).edit().putLong(KEY_LAST_REMOTE, remoteAt).apply();
                 main.post(() -> cb.onSuccess(res));
@@ -111,15 +141,14 @@ public final class CloudSync {
 
     /** 上传存档。expectedAt>0 时启用乐观锁，云端已被别的设备更新会返回 409。 */
     public static void upload(final Context c, final long expectedAt, final Callback cb) {
-        final String code = getCode(c);
-        if (code.length() < 6) { cb.onError("请先设置同步码（至少 6 位）"); return; }
+        if (!hasIdentity(c)) { cb.onError("请先登录 GitHub 或设置同步码"); return; }
         final String body = Progress.get(c).exportEnvelope().toString();
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
             try {
-                JSONObject res = request("POST",
+                JSONObject res = request(c, "POST",
                         "/api/snapshot" + (expectedAt > 0 ? "?expectedUpdatedAt=" + expectedAt : ""),
-                        body, code, 0);
+                        body, 0);
                 long at = res.optLong("updatedAt", 0);
                 if (at > 0) {
                     sp(c).edit().putLong(KEY_LAST_UPLOAD, at).putLong(KEY_LAST_REMOTE, at).apply();
@@ -133,12 +162,11 @@ public final class CloudSync {
     }
 
     public static void remove(final Context c, final Callback cb) {
-        final String code = getCode(c);
-        if (code.length() < 6) { cb.onError("请先设置同步码"); return; }
+        if (!hasIdentity(c)) { cb.onError("请先登录 GitHub 或设置同步码"); return; }
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
             try {
-                JSONObject res = request("DELETE", "/api/snapshot", null, code, 0);
+                JSONObject res = request(c, "DELETE", "/api/snapshot", null, 0);
                 sp(c).edit().remove(KEY_LAST_REMOTE).apply();
                 main.post(() -> cb.onSuccess(res));
             } catch (Exception e) {
@@ -152,8 +180,7 @@ public final class CloudSync {
      * 首次使用时自动探测云端时间戳，避免覆盖别的设备。
      */
     public static void autoUpload(final Context c, final Callback cb) {
-        final String code = getCode(c);
-        if (code.length() < 6) { cb.onError("未设置同步码"); return; }
+        if (!hasIdentity(c)) { cb.onError("未登录云端身份"); return; }
         final String body = Progress.get(c).exportEnvelope().toString();
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
@@ -161,15 +188,15 @@ public final class CloudSync {
                 long expected = sp(c).getLong(KEY_LAST_REMOTE, 0);
                 if (expected == 0) {
                     try {
-                        JSONObject probe = request("GET", "/api/snapshot", null, code, 0);
+                        JSONObject probe = request(c, "GET", "/api/snapshot", null, 0);
                         expected = probe.optLong("updatedAt", 0);
                     } catch (Exception ignored) {
                         expected = 0; // 云端没有存档
                     }
                 }
-                JSONObject res = request("POST",
+                JSONObject res = request(c, "POST",
                         "/api/snapshot" + (expected > 0 ? "?expectedUpdatedAt=" + expected : ""),
-                        body, code, 0);
+                        body, 0);
                 long at = res.optLong("updatedAt", 0);
                 if (at > 0) {
                     sp(c).edit().putLong(KEY_LAST_UPLOAD, at).putLong(KEY_LAST_REMOTE, at).apply();
@@ -182,16 +209,55 @@ public final class CloudSync {
         });
     }
 
-    private static JSONObject request(String method, String path, String body,
-                                      String code, int timeoutMs) throws Exception {
+    /**
+     * 发起 GitHub 登录：先向 Worker 取授权 URL，调用方用系统浏览器打开。
+     * 回调始终在主线程，返回可供 ACTION_VIEW 打开的 URL。
+     */
+    public static void startGithubLogin(final Context c, final Callback cb) {
+        final Handler main = new Handler(Looper.getMainLooper());
+        POOL.execute(() -> {
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(
+                        API + "/api/auth/github/start?front=" +
+                        java.net.URLEncoder.encode(REDIRECT_URI, "UTF-8")).openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
+                conn.setRequestProperty("Accept", "application/json");
+                int status = conn.getResponseCode();
+                String text = readAll(status >= 400 ? conn.getErrorStream() : conn.getInputStream());
+                conn.disconnect();
+                JSONObject res = new JSONObject(text);
+                String url = res.optString("url", "");
+                if (url.isEmpty()) throw new Exception("未取得授权地址");
+                final String finalUrl = url;
+                main.post(() -> {
+                    JSONObject payload = new JSONObject();
+                    try { payload.put("url", finalUrl); } catch (Exception ignore) {}
+                    cb.onSuccess(payload);
+                });
+            } catch (Exception e) {
+                Log.w(TAG, "startGithubLogin failed", e);
+                main.post(() -> cb.onError(friendly(e)));
+            }
+        });
+    }
+
+    /** 退出 GitHub 登录（只清本地会话，不改云端存档） */
+    public static void logoutGithub(Context c) { saveGithubLogin(c, "", ""); }
+
+    private static JSONObject request(Context c, String method, String path, String body,
+                                      int timeoutMs) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(API + path).openConnection();
         try {
             conn.setRequestMethod(method);
             conn.setConnectTimeout(timeoutMs > 0 ? timeoutMs : 15000);
             conn.setReadTimeout(timeoutMs > 0 ? timeoutMs : 15000);
-            conn.setRequestProperty("X-Sync-Code", code);
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("User-Agent", "ChinaStudyFree-Android");
+            String token = getToken(c);
+            if (!token.isEmpty()) conn.setRequestProperty("Authorization", "Bearer " + token);
+            else conn.setRequestProperty("X-Sync-Code", getCode(c));
             if (body != null) {
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");

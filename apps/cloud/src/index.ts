@@ -82,6 +82,9 @@ function cookieDomainFor(origin: string): string | undefined {
   return undefined;
 }
 
+/** 原生 App 的 OAuth 回跳 scheme（安卓/iOS 共用，白名单避免开放重定向） */
+const APP_SCHEME = "chinastudyfree://oauth";
+
 function looksLikeEnvelope(value: unknown): value is { schema: string; version: number; data: object } {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
@@ -139,9 +142,12 @@ export default {
         }
         // 前端把自己的站点 origin 作为 front 传入，登录完成后回跳到它；
         // 本地开发（127.0.0.1）与线上域名都能用同一套后端。
+        // 原生 App 传自定义 scheme（chinastudyfree://oauth）走 deep link 回跳。
         const rawFront = url.searchParams.get("front") ?? "";
         let front = "https://chinastudy.tanle.cc.cd";
-        if (rawFront) {
+        if (rawFront === APP_SCHEME) {
+          front = APP_SCHEME;
+        } else if (rawFront) {
           try {
             const u = new URL(rawFront);
             // 只允许 http(s)，避免 javascript: 等危险协议
@@ -207,12 +213,15 @@ async function githubCallback(request: Request, env: Env, origin: string): Promi
   const stateCheck = env.SESSION_SECRET ? await verifyStateAsync(state, env.SESSION_SECRET) : { ok: false, front: null };
   const front = stateCheck.front || "https://chinastudy.tanle.cc.cd";
 
-  if (error || !code) {
-    return Response.redirect(`${front}/profile/?login=error&reason=${encodeURIComponent(error ?? "no_code")}`, 302);
-  }
-  if (!env.SESSION_SECRET || !stateCheck.ok) {
-    return Response.redirect(`${front}/profile/?login=error&reason=bad_state`, 302);
-  }
+  const errRedirect = (reason: string) => {
+    const r = encodeURIComponent(reason).slice(0, 120);
+    return Response.redirect(
+      front === APP_SCHEME ? `${APP_SCHEME}?login=error&reason=${r}` : `${front}/profile/?login=error&reason=${r}`,
+      302,
+    );
+  };
+  if (error || !code) return errRedirect(error ?? "no_code");
+  if (!env.SESSION_SECRET || !stateCheck.ok) return errRedirect("bad_state");
 
   try {
     const user = await exchangeCode(code, env, origin);
@@ -227,6 +236,14 @@ async function githubCallback(request: Request, env: Env, origin: string): Promi
       ON CONFLICT(github_id) DO UPDATE SET
         login = excluded.login, avatar_url = excluded.avatar_url, last_seen = excluded.last_seen
     `).bind(String(user.id), user.login, user.avatar_url, now(), now()).run();
+
+    // 原生 App：deep link 回跳并把 session token 交给 App（无浏览器 cookie 可用）
+    if (front === APP_SCHEME) {
+      const login = encodeURIComponent(user.login);
+      return Response.redirect(
+        `${APP_SCHEME}?login=ok&token=${encodeURIComponent(token)}&user=${login}`, 302,
+      );
+    }
 
     const frontUrl = new URL(front);
     const secure = frontUrl.protocol === "https:";
@@ -243,8 +260,7 @@ async function githubCallback(request: Request, env: Env, origin: string): Promi
       },
     });
   } catch (e) {
-    const reason = encodeURIComponent(e instanceof Error ? e.message : "auth_failed").slice(0, 120);
-    return Response.redirect(`${front}/profile/?login=error&reason=${reason}`, 302);
+    return errRedirect(e instanceof Error ? e.message : "auth_failed");
   }
 }
 

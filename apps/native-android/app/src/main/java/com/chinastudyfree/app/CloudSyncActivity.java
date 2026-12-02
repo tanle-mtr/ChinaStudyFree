@@ -45,12 +45,48 @@ public class CloudSyncActivity extends BaseActivity {
     protected void buildContent(LinearLayout c) {
         sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String code = CloudSync.getCode(this);
+        boolean gh = CloudSync.isGithubLoggedIn(this);
 
-        c.addView(Ui.tv(this, "登录同一同步码，换设备也能接着学。进度、宝石、错题本自动上云。",
+        c.addView(Ui.tv(this, "登录 GitHub 后与其它端共用同一份云端存档；也可用同步码匿名同步。",
                 14, R.color.inkLight, false));
         c.addView(Ui.gap(this, 12));
 
-        // 身份卡
+        // GitHub 登录卡（与其它端同一身份体系）
+        LinearLayout ghCard = Ui.rowCard(this, R.color.card, 14);
+        TextView ghLabel = Ui.tv(this, "🐙 GitHub 登录", 14, R.color.ink, true);
+        ghLabel.setLayoutParams(Ui.lpWeight(1f));
+        ghCard.addView(ghLabel);
+        TextView ghValue = Ui.tv(this,
+                gh ? (CloudSync.getLogin(this).isEmpty() ? "已登录" : CloudSync.getLogin(this)) : "未登录",
+                13, gh ? R.color.primary : R.color.inkLight, true);
+        ghCard.addView(ghValue);
+        c.addView(ghCard);
+        c.addView(Ui.gap(this, 8));
+
+        LinearLayout ghBtns = new LinearLayout(this);
+        ghBtns.setOrientation(LinearLayout.HORIZONTAL);
+        TextView ghLogin = Ui.button(this, gh ? "重新授权" : "用 GitHub 登录",
+                R.color.secondary, R.color.secondaryDark, R.color.card, 14);
+        ghLogin.setLayoutParams(Ui.lpWeight(1f));
+        ghLogin.setOnClickListener(v -> startGithub());
+        ghBtns.addView(ghLogin);
+        if (gh) {
+            ghBtns.addView(Ui.hgap(this, 8));
+            TextView ghOut = Ui.button(this, "退出登录",
+                    R.color.cardinal, R.color.dangerDark, R.color.card, 14);
+            ghOut.setLayoutParams(Ui.lpWeight(1f));
+            ghOut.setOnClickListener(v -> {
+                CloudSync.logoutGithub(this);
+                Ui.toast(this, "已退出 GitHub 登录（本机进度未变）");
+                rebuild();
+            });
+            ghBtns.addView(ghOut);
+        }
+        c.addView(ghBtns);
+        c.addView(Ui.gap(this, 14));
+        c.addView(Ui.section(this, "同步码登录（可选）"));
+
+        // 同步码身份卡
         LinearLayout idCard = Ui.rowCard(this, R.color.card, 14);
         TextView idLabel = Ui.tv(this, "当前同步码", 14, R.color.inkLight, false);
         idLabel.setLayoutParams(Ui.lpWeight(1f));
@@ -132,13 +168,40 @@ public class CloudSyncActivity extends BaseActivity {
     }
 
     private String statusText() {
-        if (!CloudSync.hasIdentity(this)) return "未设置同步码 — 学习进度仅存本机";
+        if (!CloudSync.hasIdentity(this)) return "未登录云端身份 — 学习进度仅存本机";
+        if (CloudSync.isGithubLoggedIn(this)) {
+            String who = CloudSync.getLogin(this);
+            return "GitHub 已登录" + (who.isEmpty() ? "" : " @" + who)
+                    + " — 与其它端共用云端存档";
+        }
         long remote = CloudSync.lastRemoteAt(this);
         if (remote == 0) return "云端还没有存档，点「上传进度」创建";
         return "云端更新于 " + new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(new Date(remote));
     }
 
     private void setStatus(String s) { if (status != null) status.setText(s); }
+
+    /** 走系统浏览器打开 GitHub 授权；回调由 OAuthCallbackActivity 接收 */
+    private void startGithub() {
+        setStatus("正在准备 GitHub 授权…");
+        CloudSync.startGithubLogin(this, new CloudSync.Callback() {
+            @Override public void onSuccess(JSONObject data) {
+                String url = data.optString("url", "");
+                if (url.isEmpty()) { Ui.toast(CloudSyncActivity.this, "授权地址为空"); return; }
+                try {
+                    android.content.Intent i = new android.content.Intent(
+                            android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) {
+                    Ui.toast(CloudSyncActivity.this, "无法打开浏览器，请安装浏览器后重试");
+                }
+            }
+            @Override public void onError(String message) {
+                Ui.toast(CloudSyncActivity.this, "授权失败：" + message);
+            }
+        });
+    }
 
     private void askCode() {
         final EditText input = new EditText(this);
