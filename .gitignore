@@ -70,3 +70,7 @@ __pycache__/
 # 离线语音包生成产物（发布到 GitHub Release，不入库）
 offline-tts/
 ChinaStudyFree-Offline-TTS.zip
+
+# 宣传视频 / AI 生成素材（本地交付，不入库）
+generated-images/
+generated-videos/
