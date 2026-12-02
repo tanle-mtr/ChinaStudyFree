@@ -16,7 +16,8 @@ title: 数据与隐私
 | 学习进度 / 积分 / 错题本 | `csf-progress-v1`（localStorage） | 可通过「重置进度」清除 |
 | 离线语音包 | Cache Storage / App 私有目录 | 可通过「存储与缓存」清除 |
 | AI 问答缓存 | 本地缓存 | 可清除 |
-| 同步码 | `csf-cloud-code`（localStorage） | 清空即解除本地绑定 |
+| 同步码（Web/桌面/iOS） | `csf-cloud-code`（localStorage） | 清空即解除本地绑定 |
+| 同步码（安卓） | 应用私有 `csf_cloud` SharedPreferences | 在同步页清空即解除绑定 |
 | 自动同步开关 | `csf-autosync`（localStorage） | 随时切换 |
 
 「清理离线缓存」**不会**删除学习进度；「重置进度」才会。

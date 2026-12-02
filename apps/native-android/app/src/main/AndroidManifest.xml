@@ -33,6 +33,7 @@
         <activity android:name=".OnboardingActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".AchievementsActivity" android:configChanges="orientation|screenSize|uiMode" />
         <activity android:name=".SettingsActivity" android:configChanges="orientation|screenSize|uiMode" />
+        <activity android:name=".CloudSyncActivity" android:configChanges="orientation|screenSize|uiMode" />
     </application>
 
 </manifest>

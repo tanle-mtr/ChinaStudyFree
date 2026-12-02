@@ -44,6 +44,7 @@ public class ProfileActivity extends BaseActivity {
         c.addView(stats);
 
         // 入口
+        c.addView(menuRow("☁️ 云端同步", v -> { startActivity(new Intent(this, CloudSyncActivity.class)); }));
         c.addView(menuRow("🏅 我的成就", v -> { startActivity(new Intent(this, AchievementsActivity.class)); }));
         c.addView(menuRow("⚙️ 设置", v -> { startActivity(new Intent(this, SettingsActivity.class)); }));
     }

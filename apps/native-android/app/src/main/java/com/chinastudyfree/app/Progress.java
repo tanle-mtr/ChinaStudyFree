@@ -211,6 +211,84 @@ public class Progress {
     private JSONObject gj(String k) { JSONObject o = m.optJSONObject(k); return o == null ? new JSONObject() : o; }
     private JSONArray ga(String k) { JSONArray a = m.optJSONArray(k); return a == null ? new JSONArray() : a; }
 
+    // ===== 云端存档信封（BackupEnvelope v1，与 Web/iOS 互通）=====
+    // 只上传学习成果白名单字段，绝不上传 aiKey / 本地设置 / 会话态。
+    private static final String[] BACKUP_NUMBER_KEYS = {
+            "xp", "streak", "streakFreezes", "gems", "lifetimeGems", "hearts", "dailyGoal"
+    };
+    private static final String[] BACKUP_STRING_KEYS = {
+            "lastActiveDate", "lastDailyRewardDate", "joinedDate"
+    };
+    private static final String[] BACKUP_OBJECT_KEYS = {
+            "completedLessons", "completedReadings", "claimedChests",
+            "claimedStreakRewards", "claimedQuests", "unlockedAchievements",
+            "ownedCosmetics", "equipped", "xpHistory"
+    };
+
+    /**
+     * 导出 BackupEnvelope v1。返回 JSONObject，调用方负责 toString()。
+     * 必须在主线程调用（读取 m），但序列化小，不阻塞。
+     */
+    public synchronized JSONObject exportEnvelope() {
+        JSONObject data = new JSONObject();
+        try {
+            for (String k : BACKUP_NUMBER_KEYS) data.put(k, gi(k, 0));
+            for (String k : BACKUP_STRING_KEYS) data.put(k, gs(k, ""));
+            for (String k : BACKUP_OBJECT_KEYS) data.put(k, gj(k));
+            data.put("mistakesBank", ga("mistakesBank"));
+            // Web 默认装备键（避免老档缺字段被校验丢弃）
+            JSONObject eq = data.optJSONObject("equipped");
+            if (eq == null) { eq = new JSONObject(); data.put("equipped", eq); }
+            if (!eq.has("mascotSkin")) eq.put("mascotSkin", "owl");
+            if (!eq.has("uiTheme")) eq.put("uiTheme", "light");
+            if (!eq.has("lessonBackdrop")) eq.put("lessonBackdrop", "default");
+
+            JSONObject env = new JSONObject();
+            env.put("schema", "cstf-backup");
+            env.put("version", 1);
+            env.put("exportedAt", nowIso());
+            env.put("platform", "android");
+            env.put("data", data);
+            return env;
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    /**
+     * 从 BackupEnvelope v1 导入学习成果（只覆盖白名单字段，不动本地设置/AI 配置）。
+     * 返回导入的字段数；0 表示信封无效。调用方在后台线程解析 JSON 后，
+     * 回到主线程调用本方法写入。
+     */
+    public synchronized int importEnvelope(JSONObject env) {
+        if (env == null) return 0;
+        String schema = env.optString("schema", "");
+        int version = env.optInt("version", 0);
+        if (!"cstf-backup".equals(schema) || version < 1) return 0;
+        JSONObject data = env.optJSONObject("data");
+        if (data == null) return 0;
+
+        int n = 0;
+        for (String k : BACKUP_NUMBER_KEYS) {
+            if (data.has(k)) { safePut(k, data.optInt(k, 0)); n++; }
+        }
+        for (String k : BACKUP_STRING_KEYS) {
+            if (data.has(k)) { safePut(k, data.optString(k, "")); n++; }
+        }
+        for (String k : BACKUP_OBJECT_KEYS) {
+            if (data.has(k)) { safePut(k, data.opt(k)); n++; }
+        }
+        if (data.has("mistakesBank")) { safePut("mistakesBank", data.opt("mistakesBank")); n++; }
+        if (n > 0) {
+            // 导入后必须重置易失态，避免旧设备的红心计时/今日 XP 串到新设备
+            safePut("nextHeartAt", 0L);
+            safePut("todayXp", 0);
+            safePut("lastXpDate", "");
+            save();
+        }
+        return n;
+    }
+
     public static String dateKey(Date d) {
         Calendar c = Calendar.getInstance();
         if (d != null) c.setTime(d);

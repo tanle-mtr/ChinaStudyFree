@@ -57,6 +57,16 @@ public class SettingsActivity extends BaseActivity {
         });
         c.addView(onboarding);
 
+        // 云端同步（与 Web/桌面/iOS 对齐）
+        c.addView(Ui.gap(this, 14));
+        TextView cloud = Ui.button(this, "☁️ 云端同步（换设备接着学）",
+                R.color.secondary, R.color.secondaryDark, R.color.card, 15);
+        cloud.setOnClickListener(v -> {
+            if (isFinishing() || isDestroyed()) return;
+            startActivity(new Intent(this, CloudSyncActivity.class));
+        });
+        c.addView(cloud);
+
         // 检查更新
         c.addView(Ui.gap(this, 14));
         c.addView(updateCard());

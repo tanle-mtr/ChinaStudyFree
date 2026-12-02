@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.6.0] — 2026-12-02
+
+**云存档与缓存管理四端对齐**：安卓原生补上云端同步，Web/桌面/iOS 缓存清理对齐安卓分类。
+
+### 新增
+- **安卓原生云同步**（v3.6.0，versionCode 17）：新增 `CloudSync.java`（零依赖 HttpURLConnection + SHA-256 同步码，后台线程 + 主线程回调）与 `CloudSyncActivity`（同步码设置/随机生成/上传/下载/删除/自动同步开关）；`Progress` 新增 `exportEnvelope`/`importEnvelope`（BackupEnvelope v1 白名单字段，不上传 AI Key 等隐私数据）；完成课程自动上传；入口在「我的 → ☁️ 云端同步」与「设置」。仅 INTERNET 权限不变。
+- **Web/桌面/iOS 缓存分类清理**：`StorageManagerCard` 对齐安卓 `StorageManager`——离线语音包 / 教材与课程缓存 / 界面静态缓存 / 其它过期缓存可单独清理，另有「一键清理全部缓存」；学习进度明确标「保留」且永不触碰。
+
+### 变更
+- 安卓与 Web 共用同一 `cstf-backup v1` 信封与 `api.tanle.cc.cd` 云端 API，跨端存档互通（Web 的 `platform:android` 会按兼容规则降级为 web，不影响导入）。
+- README 8.0 更新四端功能对照说明。
+
 ## [3.5.1] — 2026-12-01
 
 **云端后端上线**：Cloudflare Workers + D1 实现跨设备同步与班级报告，并接入 GitHub 登录。

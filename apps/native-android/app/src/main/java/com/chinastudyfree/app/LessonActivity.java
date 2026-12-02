@@ -549,6 +549,17 @@ public class LessonActivity extends Activity {
         }
 
         showComplete(o, newly, cur, all);
+
+        // 自动云同步：完成一节课时进度已变动，后台上传（离线/失败静默降级）
+        android.content.SharedPreferences cloud =
+                getSharedPreferences("csf_cloud", android.content.Context.MODE_PRIVATE);
+        if (cloud.getBoolean("auto_sync", false) && CloudSync.hasIdentity(this)) {
+            P.flush();
+            CloudSync.autoUpload(this, new CloudSync.Callback() {
+                @Override public void onSuccess(org.json.JSONObject data) {}
+                @Override public void onError(String message) {}
+            });
+        }
     }
 
     private void showComplete(Progress.LessonOutcome o, List<String> newly, int cur, List<JSONObject> all) {
