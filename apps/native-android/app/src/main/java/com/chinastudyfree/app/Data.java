@@ -30,8 +30,16 @@ public final class Data {
             };
     /** index.json 里 books 的 id → 摘要，避免每次线性扫 148 条 */
     private static Map<String, JSONObject> BOOK_META;
-    /** 扁平课时列表缓存，避免每次重建大数组 */
-    private static final Map<String, List<JSONObject>> FLAT_CACHE = new HashMap<>();
+    /**
+     * 扁平课时列表缓存，避免每次重建大数组。
+     * 与 BOOK_CACHE 同样限制 12 本——148 本全展开会累积数十 MB，低端机 OOM 风险。
+     */
+    private static final Map<String, List<JSONObject>> FLAT_CACHE =
+            new LinkedHashMap<String, List<JSONObject>>(16, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, List<JSONObject>> eldest) {
+                    return size() > 12;
+                }
+            };
 
     public static synchronized JSONObject index(Context c) {
         if (INDEX == null) INDEX = read(c, "data/index.json");

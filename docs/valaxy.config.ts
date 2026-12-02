@@ -37,6 +37,7 @@ export default defineValaxyConfig<PressTheme.Config>({
         { text: '本地开发', link: 'local-development' },
         { text: '常见问题', link: 'faq' },
         { text: '数据与隐私', link: 'privacy' },
+        { text: '性能与存储', link: 'performance' },
         { text: '更新日志', link: 'changelog' },
       ] }] },
       '/features/': { base: '/features/', items: [{ text: '功能', items: [
@@ -45,18 +46,21 @@ export default defineValaxyConfig<PressTheme.Config>({
         { text: '离线语音包', link: 'offline-audio' },
         { text: '云端同步与 GitHub 登录', link: 'cloud-sync' },
         { text: '班级绑定与学习报告', link: 'class-report' },
+        { text: '游戏化系统详解', link: 'gamification' },
       ] }] },
       '/architecture/': { base: '/architecture/', items: [{ text: '架构', items: [
         { text: '总览', link: '' },
         { text: '四端设计', link: 'four-platforms' },
         { text: 'Monorepo 结构', link: 'monorepo' },
         { text: 'AI 后端', link: 'ai-server' },
+        { text: '云端 API', link: 'cloud-api' },
       ] }] },
       '/build/': { base: '/build/', items: [{ text: '构建与打包', items: [
         { text: 'Web 静态站', link: 'web' },
         { text: '桌面端 (Tauri)', link: 'desktop' },
         { text: '移动端 (Capacitor)', link: 'mobile' },
         { text: 'Docker 部署', link: 'docker' },
+        { text: '发布流程与产物', link: 'release' },
       ] }] },
       '/download/': { base: '/download/', items: [{ text: '下载', items: [
         { text: '安装包', link: '' },

@@ -4,7 +4,7 @@ title: 下载安装包
 
 ## 最新发布
 
-当前最新版本 **v3.5.0**，所有安装包均可在 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 下载，附 SHA256 校验和。
+当前最新版本以 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 为准（安卓原生端已迭代到 **v3.7.1**，桌面端版本见对应 Release 标签）。所有安装包均附 SHA256 校验和。应用内「检查更新」会自动比对最新版。
 
 ::: tip
 GitHub 会去除资产文件名中的非 ASCII 字符，因此下载文件使用英文名，产品名称仍为「聪聪学堂」。
@@ -14,7 +14,7 @@ GitHub 会去除资产文件名中的非 ASCII 字符，因此下载文件使用
 
 | 文件 | 说明 | 大小 |
 | --- | --- | --- |
-| `ChinaStudyFree-Android-native-v3.5.0.apk` | 纯原生安卓，发布签名，可直接侧载 | 1.7 MB |
+| `ChinaStudyFree-Android-native-v<版本>.apk` | 纯原生安卓，发布签名，可直接侧载 | 约 1.7 MB |
 | `ChinaStudyFree-Offline-TTS.zip` | 离线语音包（491 条精选音频），装好后无网也能朗读 | 5.1 MB |
 
 安卓端是**纯原生 Java 实现**（零 WebView、零第三方依赖），仅申请 `INTERNET` 权限。应用内「设置 → 检查更新」会自动查询 GitHub 最新 Release，发现新版后从原站或镜像后台下载 APK。
@@ -31,8 +31,8 @@ GitHub 会去除资产文件名中的非 ASCII 字符，因此下载文件使用
 
 | 文件 | 说明 |
 | --- | --- |
-| `ChinaStudyFree-Desktop-v3.5.0-x64.exe` | NSIS 安装向导（开始菜单 / 桌面快捷方式 / 卸载项） |
-| `ChinaStudyFree-Desktop-v3.5.0-x64.msi` | MSI 包（WiX，zh-CN），供组策略 / 企业批量分发 |
+| `ChinaStudyFree-Desktop-v<版本>-x64.exe` | NSIS 安装向导（开始菜单 / 桌面快捷方式 / 卸载项） |
+| `ChinaStudyFree-Desktop-v<版本>-x64.msi` | MSI 包（WiX，zh-CN），供组策略 / 企业批量分发 |
 | `ChinaStudyFree-Portable-*.zip` | 免安装绿色版（解压即用，含静态站） |
 
 桌面版基于 Tauri v2，内嵌 Node AI 服务，启动后常驻系统托盘。点窗口「×」是最小化到托盘，真正退出走托盘菜单。
@@ -52,11 +52,11 @@ GitHub 会去除资产文件名中的非 ASCII 字符，因此下载文件使用
 ## 校验下载文件
 
 ```bash
-# Windows PowerShell
-Get-FileHash .\ChinaStudyFree-Android-native-v3.5.0.apk -Algorithm SHA256
+# Windows PowerShell（把 <版本> 换成实际下载的文件名）
+Get-FileHash .\ChinaStudyFree-Android-native-v<版本>.apk -Algorithm SHA256
 
 # Linux / macOS
-sha256sum ChinaStudyFree-Android-native-v3.5.0.apk
+sha256sum ChinaStudyFree-Android-native-v<版本>.apk
 ```
 
 将结果与 Release 页面附的 SHA256 比对，一致后再安装。

@@ -23,11 +23,27 @@ const SHELL_PRECACHE = [
   "/icons/icon-512.png",
 ];
 
+/**
+ * 构建期生成的首屏资源清单（JS/CSS/字体，文件名带 hash 会变）。
+ * 预缓存后二次访问与离线启动无需再逐个请求 13+ 个 chunk。
+ * 清单不存在或单个资源失败都不阻塞安装。
+ */
+async function precacheList() {
+  try {
+    const res = await fetch("/sw-precache.json", { cache: "no-store" });
+    if (!res.ok) return SHELL_PRECACHE;
+    const extra = await res.json();
+    return Array.isArray(extra) ? [...new Set([...SHELL_PRECACHE, ...extra])] : SHELL_PRECACHE;
+  } catch {
+    return SHELL_PRECACHE;
+  }
+}
+
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then(cache => cache.addAll(SHELL_PRECACHE))
+    precacheList()
+      .then(list => caches.open(SHELL_CACHE)
+        .then(cache => Promise.allSettled(list.map(u => cache.add(u)))))
       .catch(() => {})
       .then(() => self.skipWaiting()),
   );
@@ -76,6 +92,10 @@ async function networkFirst(cacheName, request, fallbackUrl) {
 
 /** 缓存优先（内容寻址的静态产物） */
 async function cacheFirst(cacheName, request) {
+  // 首屏资源已在 install 时预缓存进 SHELL_CACHE，先查它避免重复下载/重复存储
+  const shell = await caches.open(SHELL_CACHE);
+  const precached = await shell.match(request);
+  if (precached) return precached;
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
   if (cached) return cached;

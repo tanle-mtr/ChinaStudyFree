@@ -142,10 +142,11 @@ public final class CloudSync {
     /** 上传存档。expectedAt>0 时启用乐观锁，云端已被别的设备更新会返回 409。 */
     public static void upload(final Context c, final long expectedAt, final Callback cb) {
         if (!hasIdentity(c)) { cb.onError("请先登录 GitHub 或设置同步码"); return; }
-        final String body = Progress.get(c).exportEnvelope().toString();
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
             try {
+                // 序列化放到后台线程（envelope 含 xpHistory 等大对象，主线程会卡）
+                final String body = Progress.get(c).exportEnvelope().toString();
                 JSONObject res = request(c, "POST",
                         "/api/snapshot" + (expectedAt > 0 ? "?expectedUpdatedAt=" + expectedAt : ""),
                         body, 0);
@@ -189,20 +190,22 @@ public final class CloudSync {
 
     public static void autoUpload(final Context c, final Callback cb) {
         if (!hasIdentity(c)) { cb.onError("未登录云端身份"); return; }
-        final org.json.JSONObject envelope = Progress.get(c).exportEnvelope();
-        final String body = envelope.toString();
-        // exportedAt 每次都变，比较稳定的 data 部分判断进度是否真的变了
-        final String fingerprint = envelope.optJSONObject("data").toString();
-        long now = System.currentTimeMillis();
-        if (fingerprint.equals(lastAutoUploadBody) && now - lastAutoUploadAt < AUTO_UPLOAD_THROTTLE_MS) {
-            cb.onSuccess(new JSONObject()); // 进度没变，合并掉本次触发
-            return;
-        }
-        lastAutoUploadAt = now;
-        lastAutoUploadBody = fingerprint;
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
             try {
+                // 序列化大 JSON 放到后台线程，避免卡 UI（原生端性能铁律）
+                final org.json.JSONObject envelope = Progress.get(c).exportEnvelope();
+                final String body = envelope.toString();
+                // exportedAt 每次都变，比较稳定的 data 部分判断进度是否真的变了
+                final String fingerprint = envelope.optJSONObject("data").toString();
+                long now = System.currentTimeMillis();
+                if (fingerprint.equals(lastAutoUploadBody) && now - lastAutoUploadAt < AUTO_UPLOAD_THROTTLE_MS) {
+                    main.post(() -> cb.onSuccess(new JSONObject())); // 进度没变，合并掉本次触发
+                    return;
+                }
+                lastAutoUploadAt = now;
+                lastAutoUploadBody = fingerprint;
+
                 long expected = sp(c).getLong(KEY_LAST_REMOTE, 0);
                 if (expected == 0) {
                     try {

@@ -29,5 +29,11 @@ features:
     details: Windows / 安卓安装包已发布，下载即装，无需配置环境。
   - icon: i-ri:cloud-line
     title: 云端同步
-    details: GitHub 登录或同步码，进度与积分变动自动上云，换设备接着学。
+    details: 四端统一 GitHub 登录，进度与积分变动自动上云，换设备接着学。
+  - icon: i-ri:games-line
+    title: 游戏化激励
+    details: 经验、红心、宝石、连胜、联赛与成就，确定性数值算法多端一致。
+  - icon: i-ri:shield-check-line
+    title: 隐私优先
+    details: 本地优先、仅申请必要权限，云端只存哈希与公开资料，不做追踪。
 ---

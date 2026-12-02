@@ -2,6 +2,20 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.7.2] — 2026-12-02
+
+**性能优化与文档站扩充**。
+
+### 性能
+- **安卓内存**：`FLAT_CACHE`（扁平课时列表）由无限增长的 HashMap 改为 LRU 12 本，与教材缓存同步淘汰，避免 148 本全打开后累积数十 MB。
+- **安卓主线程**：云存档 envelope 序列化（含 `xpHistory` 等大对象）从主线程移到后台单线程池，回调仍回主线程。
+- **Web 首屏**：Service Worker 在 install 时读取构建期生成的 `sw-precache.json`，预缓存首页引用的 15 个 JS/CSS/字体资源；`cacheFirst` 优先命中预缓存，避免重复下载与重复存储。新增 `scripts/gen-sw-precache.mjs` 并接入 build 链。
+
+### 文档站
+- 新增 4 页：性能与存储、云端 API、游戏化系统详解、发布流程与产物（25 → 30 页）。
+- 修正下载页过时的写死版本号，改为以 GitHub Releases 为准的动态表述。
+- 导航/侧栏与首页 features 补充对应入口。
+
 ## [3.7.1] — 2026-12-02
 
 **整体优化**：修复云同步边界问题，文档站补齐更新日志。
