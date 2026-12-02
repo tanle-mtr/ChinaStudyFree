@@ -256,7 +256,7 @@ public class CloudSyncActivity extends BaseActivity {
     }
 
     private void doDownload() {
-        if (!CloudSync.hasIdentity(this)) { Ui.toast(this, "请先设置同步码"); return; }
+        if (!CloudSync.hasIdentity(this)) { Ui.toast(this, "请先登录 GitHub 或设置同步码"); return; }
         if (busy) return;
         busy = true;
         setStatus("正在下载…");
@@ -290,7 +290,7 @@ public class CloudSyncActivity extends BaseActivity {
     }
 
     private void confirmDelete() {
-        if (!CloudSync.hasIdentity(this)) { Ui.toast(this, "请先设置同步码"); return; }
+        if (!CloudSync.hasIdentity(this)) { Ui.toast(this, "请先登录 GitHub 或设置同步码"); return; }
         new AlertDialog.Builder(this)
                 .setTitle("删除云端存档？")
                 .setMessage("只删除云端副本，本机学习进度不受影响")

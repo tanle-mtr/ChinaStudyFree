@@ -45,6 +45,9 @@ export function useAutoSync(): AutoSyncState {
     return () => { alive = false; };
   }, []);
 
+  // 身份切换时云端时间戳失效，重置避免拿旧 updatedAt 触发乐观锁 409
+  useEffect(() => { remoteAtRef.current = 0; }, [user?.login]);
+
   const setEnabled = (v: boolean) => {
     setEnabledState(v);
     try { localStorage.setItem("csf-autosync", v ? "1" : "0"); } catch { /* 忽略 */ }

@@ -40,15 +40,8 @@ public class OAuthCallbackActivity extends Activity {
         String login = u.getQueryParameter("user");
         CloudSync.saveGithubLogin(this, token, login == null ? "" : login);
         Toast.makeText(this, "GitHub 登录成功：" + (login == null ? "" : login), Toast.LENGTH_SHORT).show();
-        // 立即把云端存档拉下来（后台线程）
-        CloudSync.download(this, new CloudSync.Callback() {
-            @Override public void onSuccess(org.json.JSONObject data) {
-                runOnUiThread(() -> Toast.makeText(OAuthCallbackActivity.this, "云端存档已同步到本机", Toast.LENGTH_SHORT).show());
-            }
-            @Override public void onError(String message) {
-                // 云端还没有存档属正常情况，不打扰用户
-            }
-        });
+        // 注意：登录成功 != 自动覆盖本机进度。云端可能有旧档，本机可能有更新的未上传进度，
+        // 直接导入会丢数据。跳到同步页让用户看清状态后自主选择「下载进度」或「上传进度」。
         Intent i = new Intent(this, CloudSyncActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(i);

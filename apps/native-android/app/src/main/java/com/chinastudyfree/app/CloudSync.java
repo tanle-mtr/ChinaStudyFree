@@ -179,9 +179,27 @@ public final class CloudSync {
      * 自动同步：上传当前进度（带上次看到的 updatedAt 做乐观锁）。
      * 首次使用时自动探测云端时间戳，避免覆盖别的设备。
      */
+    /**
+     * 自动同步节流：5 秒内若进度内容未变则跳过（切页面 + 完成课程会连续触发）；
+     * 内容变了即使间隔很短也要上传，避免漏掉最后一次进度。
+     */
+    private static volatile long lastAutoUploadAt = 0;
+    private static volatile String lastAutoUploadBody = "";
+    private static final long AUTO_UPLOAD_THROTTLE_MS = 5000;
+
     public static void autoUpload(final Context c, final Callback cb) {
         if (!hasIdentity(c)) { cb.onError("未登录云端身份"); return; }
-        final String body = Progress.get(c).exportEnvelope().toString();
+        final org.json.JSONObject envelope = Progress.get(c).exportEnvelope();
+        final String body = envelope.toString();
+        // exportedAt 每次都变，比较稳定的 data 部分判断进度是否真的变了
+        final String fingerprint = envelope.optJSONObject("data").toString();
+        long now = System.currentTimeMillis();
+        if (fingerprint.equals(lastAutoUploadBody) && now - lastAutoUploadAt < AUTO_UPLOAD_THROTTLE_MS) {
+            cb.onSuccess(new JSONObject()); // 进度没变，合并掉本次触发
+            return;
+        }
+        lastAutoUploadAt = now;
+        lastAutoUploadBody = fingerprint;
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(() -> {
             try {

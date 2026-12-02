@@ -27,6 +27,7 @@ export default defineValaxyConfig<PressTheme.Config>({
       { text: '下载', link: '/download/' },
       { text: '赞助', link: '/sponsor/' },
       { text: '贡献', link: '/contributing/' },
+      { text: '更新日志', link: '/guide/changelog' },
     ],
 
     sidebar: {
@@ -36,6 +37,7 @@ export default defineValaxyConfig<PressTheme.Config>({
         { text: '本地开发', link: 'local-development' },
         { text: '常见问题', link: 'faq' },
         { text: '数据与隐私', link: 'privacy' },
+        { text: '更新日志', link: 'changelog' },
       ] }] },
       '/features/': { base: '/features/', items: [{ text: '功能', items: [
         { text: '功能总览', link: '' },
