@@ -6,6 +6,15 @@ title: 更新日志
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.7.5.1] — 2026-12-03
+
+**OAuth 端到端测试修复**：非法 Bearer token 不再泄漏内部异常。
+
+### 修复
+- `apps/cloud/src/auth.ts` 的 `verifySession` 把验签与解析整段包进 try-catch。
+  之前伪造 token（如 `Bearer fake.token`）会让 `b64urlDecode` 抛 `atob() invalid base64`，
+  经 Worker 错误处理器冒泡成内部错误文案；现在统一当作无效会话返回 `loggedIn:false` / 认证失败。
+
 ## [3.7.5] — 2026-12-03
 
 **登录体验优化**：GitHub 授权登录成为默认主路径，同步码降级为备用选项。

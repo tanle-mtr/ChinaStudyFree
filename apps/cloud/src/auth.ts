@@ -77,12 +77,14 @@ export async function issueSession(user: Omit<Session, "exp">, secret: string): 
 }
 
 export async function verifySession(token: string, secret: string): Promise<Session | null> {
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [body, sig] = parts;
-  // 先验签，再解析，避免信任未签名的 JSON
-  if (!(await verifySignature(body, sig, secret))) return null;
   try {
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [body, sig] = parts;
+    // 先验签，再解析，避免信任未签名的 JSON。
+    // 整段包进 try：非法 base64 的 token 会让 b64urlDecode 抛 atob 错误，
+    // 必须当成「无效会话」返回 null，而不是把内部异常冒泡成 500。
+    if (!(await verifySignature(body, sig, secret))) return null;
     const session = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as Session;
     if (!session.sub || typeof session.exp !== "number" || session.exp < Date.now()) return null;
     return session;
