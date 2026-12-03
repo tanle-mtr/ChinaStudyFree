@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { playSfx } from "@/lib/sfx";
 import { Check, ArrowLeft, TrendingUp, User } from "@/components/icons";
@@ -22,7 +22,7 @@ import {
   type ClassInfo,
   type ClassReport,
 } from "@/lib/cloudSync";
-import { useAutoSync } from "@/lib/useAutoSync";
+import { useAutoSync } from "@/components/AutoSyncProvider";
 import { useProgressStore } from "@/store/progress";
 import { validateBackup } from "@cstf/core/backup";
 
@@ -50,7 +50,11 @@ export function CloudSyncCard() {
       // 关键：回调后必须重新拉登录态，否则卡片一直显示「未登录」，
       // 自动同步 hook 也不会识别到 GitHub 身份。
       void getAuthState()
-        .then(setAuth)
+        .then(s => {
+          setAuth(s);
+          window.dispatchEvent(new Event("csf-identity-changed"));
+          void auto.refreshIdentity();
+        })
         .catch(() => setAuth(null));
       toast.success("GitHub 登录成功，进度将自动同步", 3600);
       window.history.replaceState({}, "", window.location.pathname);
@@ -67,25 +71,39 @@ export function CloudSyncCard() {
     } catch { setClasses([]); }
   }, []);
 
+  // 同步码输入防抖：避免每按一个键就请求班级列表 + 触发绑定迁移
+  const codeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveCode = useCallback((value: string) => {
     setCode(value);
     setSyncCode(value);
-    if (value.length >= 6) {
-      void refreshClasses(value);
-      if (auth?.loggedIn) {
-        void bindSyncCode(value).then(res => {
-          if (res.migrated) toast.success("已把该同步码的云端存档迁移到 GitHub 账号", 3200);
-        }).catch(() => {});
-      }
-    } else { setClasses([]); setRemoteAt(null); }
-  }, [auth?.loggedIn, refreshClasses, toast]);
+    // 身份变化立即通知常驻自动同步（重置云端时间戳，避免乐观锁冲突）
+    window.dispatchEvent(new Event("csf-identity-changed"));
+    void auto.refreshIdentity();
+    if (codeTimerRef.current) clearTimeout(codeTimerRef.current);
+    codeTimerRef.current = setTimeout(() => {
+      if (value.length >= 6) {
+        void refreshClasses(value);
+        if (auth?.loggedIn) {
+          void bindSyncCode(value).then(res => {
+            if (res.migrated) toast.success("已把该同步码的云端存档迁移到 GitHub 账号", 3200);
+          }).catch(() => {});
+        }
+      } else { setClasses([]); setRemoteAt(null); }
+    }, 600);
+  }, [auth?.loggedIn, refreshClasses, toast, auto]);
 
   const doUpload = useCallback(async () => {
     if (!auth?.loggedIn && code.length < 6) { toast.error("请先登录 GitHub 或设置同步码"); return; }
     setBusy("upload");
     try {
       const envelope = exportBackup();
-      const res = await uploadSnapshot(code, envelope, remoteAt ?? 0);
+      // 未探测过云端时间戳时先探测，避免 expected=0 静默覆盖其它设备的存档
+      let expected = remoteAt;
+      if (expected === null) {
+        try { expected = (await downloadSnapshot(code)).updatedAt; }
+        catch { expected = 0; } // 云端还没有存档
+      }
+      const res = await uploadSnapshot(code, envelope, expected);
       setRemoteAt(res.updatedAt);
       toast.success(`已上传（${res.identity === "github" ? "GitHub 账号" : "同步码"}）`, 3000);
     } catch (e) {
@@ -122,8 +140,10 @@ export function CloudSyncCard() {
   const doLogout = useCallback(async () => {
     await logoutGithub().catch(() => {});
     setAuth({ loggedIn: false, user: null, githubConfigured: auth?.githubConfigured ?? false });
+    window.dispatchEvent(new Event("csf-identity-changed"));
+    void auto.refreshIdentity();
     toast.success("已退出 GitHub 登录");
-  }, [auth?.githubConfigured, toast]);
+  }, [auth?.githubConfigured, toast, auto]);
 
   const doCreateClass = useCallback(async () => {
     if (!auth?.loggedIn && code.length < 6) { toast.error("请先登录或设置同步码"); return; }

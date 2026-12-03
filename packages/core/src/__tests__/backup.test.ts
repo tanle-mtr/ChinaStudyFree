@@ -326,7 +326,7 @@ describe("validateBackup: 坏类型", () => {
       schema: "cstf-backup",
       version: 1,
       exportedAt: "2026-08-25T10:00:00.000Z",
-      platform: "android", // 非法平台 → web
+      platform: "linux", // 非法平台 → web（android 已合法）
       data: {
         xp: "many", // 坏类型 → 0
         streak: -5, // 负数 → 0

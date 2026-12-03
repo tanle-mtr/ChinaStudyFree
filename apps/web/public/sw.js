@@ -10,10 +10,26 @@
  * next 静态导出（output: "export"）下手写注册即可，注册脚本在 layout.tsx。
  */
 
-const VERSION = "v1";
-const SHELL_CACHE = `ctsf-shell-${VERSION}`;
-const DATA_CACHE = `ctsf-data-${VERSION}`;
-const STATIC_CACHE = `ctsf-static-${VERSION}`;
+// 版本号由构建期生成的 sw-precache.json 提供（资源 hash）。
+// 之前硬编码 v1 导致缓存名永不变，旧缓存永不失效、无限增长。
+// 降级：清单读不到时用固定 fallback，保证离线 SW 仍能安装。
+const FALLBACK_VERSION = "v1";
+let SHELL_CACHE = `ctsf-shell-${FALLBACK_VERSION}`;
+let DATA_CACHE = `ctsf-data-${FALLBACK_VERSION}`;
+let STATIC_CACHE = `ctsf-static-${FALLBACK_VERSION}`;
+
+async function initVersion() {
+  try {
+    const res = await fetch("/sw-precache.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const meta = await res.json();
+    const version = typeof meta.version === "string" && /^v[0-9a-f]+$/.test(meta.version)
+      ? meta.version : FALLBACK_VERSION;
+    SHELL_CACHE = `ctsf-shell-${version}`;
+    DATA_CACHE = `ctsf-data-${version}`;
+    STATIC_CACHE = `ctsf-static-${version}`;
+  } catch { /* 离线：沿用 fallback */ }
+}
 
 const SHELL_PRECACHE = [
   "/",
@@ -32,8 +48,9 @@ async function precacheList() {
   try {
     const res = await fetch("/sw-precache.json", { cache: "no-store" });
     if (!res.ok) return SHELL_PRECACHE;
-    const extra = await res.json();
-    return Array.isArray(extra) ? [...new Set([...SHELL_PRECACHE, ...extra])] : SHELL_PRECACHE;
+    const meta = await res.json();
+    const urls = Array.isArray(meta) ? meta : meta.urls;
+    return Array.isArray(urls) ? [...new Set([...SHELL_PRECACHE, ...urls])] : SHELL_PRECACHE;
   } catch {
     return SHELL_PRECACHE;
   }
@@ -41,7 +58,8 @@ async function precacheList() {
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    precacheList()
+    initVersion()
+      .then(() => precacheList())
       .then(list => caches.open(SHELL_CACHE)
         .then(cache => Promise.allSettled(list.map(u => cache.add(u)))))
       .catch(() => {})
@@ -50,13 +68,17 @@ self.addEventListener("install", event => {
 });
 
 self.addEventListener("activate", event => {
-  const keep = new Set([SHELL_CACHE, DATA_CACHE, STATIC_CACHE]);
-  event.waitUntil(
-    caches
-      .keys()
-      .then(keys => Promise.all(keys.filter(k => !keep.has(k)).map(k => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil((async () => {
+    await initVersion(); // SW 可能被浏览器重启，变量回到 fallback；这里重新读取版本
+    const keep = new Set([SHELL_CACHE, DATA_CACHE, STATIC_CACHE]);
+    const keys = await caches.keys();
+    // 只清理 ctsf- 开头的旧版本缓存；离线读不到版本时（fallback）保留全部，
+    // 避免误删正在用的新版缓存导致离线能力丢失。
+    const versionKnown = SHELL_CACHE !== `ctsf-shell-${FALLBACK_VERSION}`;
+    const doomed = keys.filter(k => k.startsWith("ctsf-") && !keep.has(k));
+    if (versionKnown) await Promise.all(doomed.map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 /** stale-while-revalidate：缓存秒回 + 后台刷新 */

@@ -51,7 +51,7 @@ export const BACKUP_SCHEMA = "cstf-backup" as const;
  */
 export const BACKUP_VERSION = 1;
 
-export type BackupPlatform = "ios" | "web";
+export type BackupPlatform = "ios" | "web" | "android";
 
 /** completedLessons 里单条课程结果（与 LessonResult 对齐，但完全自包含）。 */
 export interface BackupLessonResult {
@@ -446,10 +446,11 @@ export function validateBackup(input: unknown): BackupValidationResult {
   const log: string[] = [];
   const d = rawData as Record<string, unknown>;
 
-  // 平台是元数据，坏值不致命
+  // 平台是元数据，坏值不致命（android 为四端互通后的合法来源）
   const platformRaw = input["platform"];
   const platform: BackupPlatform =
-    platformRaw === "ios" || platformRaw === "web" ? platformRaw : "web";
+    platformRaw === "ios" || platformRaw === "web" || platformRaw === "android"
+      ? platformRaw : "web";
   if (platform !== platformRaw) {
     log.push('platform 非法，已按 "web" 处理');
   }

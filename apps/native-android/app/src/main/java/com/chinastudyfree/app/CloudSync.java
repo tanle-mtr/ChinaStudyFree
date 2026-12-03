@@ -90,8 +90,23 @@ public final class CloudSync {
         e.apply();
     }
 
+    /**
+     * 同步码合法性：与后端 validCode 一致（6-64 位字母、数字、_、-）。
+     * 之前只判长度 ≥6，含空格/符号的码会被服务端拒绝，却让 UI 以为已登录。
+     */
+    public static boolean validCode(String code) {
+        if (code == null || code.length() < 6 || code.length() > 64) return false;
+        for (int i = 0; i < code.length(); i++) {
+            char ch = code.charAt(i);
+            if (!Character.isLetterOrDigit(ch) && ch != '_' && ch != '-') return false;
+        }
+        return true;
+    }
+
     /** 是否已具备任一云端身份（GitHub 登录 或 同步码） */
-    public static boolean hasIdentity(Context c) { return isGithubLoggedIn(c) || getCode(c).length() >= 6; }
+    public static boolean hasIdentity(Context c) {
+        return isGithubLoggedIn(c) || validCode(getCode(c));
+    }
 
     public static void setCode(Context c, String code) {
         String v = code == null ? "" : code.trim();
@@ -264,8 +279,34 @@ public final class CloudSync {
         });
     }
 
+    /**
+     * GitHub 登录后，把本机同步码下的云端存档迁移到 GitHub 身份。
+     * 后端策略：只在 GitHub 存档不存在或更旧时迁移，不会覆盖更新的档。
+     * 没有同步码时直接回调成功（nothing to do）。
+     */
+    public static void bindCodeAfterLogin(final Context c, final Callback cb) {
+        final String code = getCode(c);
+        if (code.length() < 6) { cb.onSuccess(new JSONObject()); return; }
+        final Handler main = new Handler(Looper.getMainLooper());
+        POOL.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("code", code);
+                JSONObject res = request(c, "POST", "/api/auth/bind", body.toString(), 0);
+                main.post(() -> cb.onSuccess(res));
+            } catch (Exception e) {
+                Log.w(TAG, "bindCode failed", e);
+                main.post(() -> cb.onError(friendly(e)));
+            }
+        });
+    }
+
     /** 退出 GitHub 登录（只清本地会话，不改云端存档） */
-    public static void logoutGithub(Context c) { saveGithubLogin(c, "", ""); }
+    public static void logoutGithub(Context c) {
+        saveGithubLogin(c, "", "");
+        // 退出后本地同步码的云端时间戳失效，避免拿 GitHub 身份的 updatedAt 做乐观锁
+        sp(c).edit().remove(KEY_LAST_REMOTE).apply();
+    }
 
     private static JSONObject request(Context c, String method, String path, String body,
                                       int timeoutMs) throws Exception {

@@ -10,6 +10,7 @@
  */
 import fs from "fs";
 import path from "path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,5 +29,9 @@ const refs = [...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"#?]+)"/g)]
   .filter(u => /\.(js|css|woff2?)(\.js)?$/.test(u));
 
 const urls = [...new Set(refs)].sort();
-fs.writeFileSync(path.join(OUT, "sw-precache.json"), JSON.stringify(urls), "utf8");
-console.log(`✅ SW 预缓存清单：${urls.length} 个首屏资源`);
+// 用清单内容生成版本 hash：每次构建资源变了，SW 缓存名就变，
+// 旧的 shell/static cache 会在 activate 时被清理（否则永不失效、无限增长）。
+const version = `v${crypto.createHash("sha256").update(urls.join("\n")).digest("hex").slice(0, 10)}`;
+fs.writeFileSync(path.join(OUT, "sw-precache.json"),
+  JSON.stringify({ version, urls }), "utf8");
+console.log(`✅ SW 预缓存清单：${urls.length} 个首屏资源（版本 ${version}）`);

@@ -206,7 +206,7 @@ public class CloudSyncActivity extends BaseActivity {
     private void askCode() {
         final EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT);
-        input.setHint("至少 6 位字母数字");
+        input.setHint("6-64 位字母数字或 _ -");
         input.setText(CloudSync.getCode(this));
         input.setSelection(input.getText().length());
         new AlertDialog.Builder(this)
@@ -215,7 +215,7 @@ public class CloudSyncActivity extends BaseActivity {
                 .setView(input)
                 .setPositiveButton("保存", (d, w) -> {
                     String v = input.getText().toString().trim();
-                    if (v.length() < 6) { Ui.toast(this, "同步码至少 6 位"); return; }
+                    if (!CloudSync.validCode(v)) { Ui.toast(this, "同步码需 6-64 位字母数字或 _ -"); return; }
                     CloudSync.setCode(this, v);
                     Ui.toast(this, "已保存");
                     rebuild();

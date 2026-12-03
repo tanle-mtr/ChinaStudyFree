@@ -150,12 +150,14 @@ npm run dev:server          # http://localhost:8787
 
 ### 各平台安装包产物一览
 
-| 平台 | 安装包（latest = v3.5.0） | 说明 |
+> **当前版本以 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 为准**（安卓原生端已迭代到 v3.7.3，含先教学后答题、GitHub 登录与云同步）。下方表格中的历史版本号仅作产物形态示例。
+
+| 平台 | 安装包（版本号见 Releases） | 说明 |
 | --- | --- | --- |
-| Windows | `ChinaStudyFree-Desktop-v3.5.0-x64.exe`（59 MB） | NSIS 安装向导：开始菜单 / 桌面快捷方式 / 卸载项；装完即离线可用 |
-| Windows | `ChinaStudyFree-Desktop-v3.5.0-x64.msi`（89 MB） | MSI 包（WiX，zh-CN），供组策略 / 企业批量分发 |
+| Windows | `ChinaStudyFree-Desktop-v<版本>-x64.exe` | NSIS 安装向导：开始菜单 / 桌面快捷方式 / 卸载项；装完即离线可用 |
+| Windows | `ChinaStudyFree-Desktop-v<版本>-x64.msi` | MSI 包（WiX，zh-CN），供组策略 / 企业批量分发 |
 | Windows | `ChinaStudyFree-Portable-0.1.0.zip`（109 MB） | 免安装绿色版（解压即用，含静态站与内嵌 Node） |
-| Android | `ChinaStudyFree-Android-native-v3.5.0.apk`（1.7 MB） | **纯原生**发布签名（v1+v2 已校验），可侧载；仅申请 `INTERNET` |
+| Android | `ChinaStudyFree-Android-native-v<版本>.apk`（1.7 MB） | **纯原生**发布签名（v1+v2 已校验），可侧载；仅申请 `INTERNET` |
 | Android | `ChinaStudyFree-Offline-TTS.zip`（5.1 MB） | 491 段离线朗读音频，装好后断网也能听 |
 | iOS / Linux / Docker | 由 CI 工作流产出（Artifacts + tag 时自动挂到 Release） | 本机无 macOS / Docker 守护进程，见 `.github/workflows/build-installers.yml` |
 

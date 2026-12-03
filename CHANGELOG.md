@@ -2,6 +2,26 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.7.4] — 2026-12-03
+
+**全面代码审计修复**：修复自动同步失效、身份切换丢档风险与多处边界 bug。
+
+### 严重修复
+- **Web 自动同步原本只在「我的」页工作**：`useAutoSync` 挂在 `CloudSyncCard` 内，用户在学习页答题时组件已卸载 → store 订阅消失 → 自动同步根本不触发。改为 `AutoSyncProvider` 挂到 layout 全局常驻，CloudSyncCard 改为消费 Context。
+- **身份切换不刷新**：GitHub 登录/退出/改同步码后，`useAutoSync` 的 user 与云端时间戳不更新，导致乐观锁持续 409。新增 `refreshIdentity()` + `csf-identity-changed` 事件，身份变化时重置时间戳与内容指纹。
+- **手动上传 expected=0 静默覆盖**：未探测过云端时间戳时直接传 0，会覆盖其它设备更新的存档。改为上传前先 GET 探测 `updatedAt`。
+- **安卓同步码存档变孤儿**：用户先用同步码存档、再 GitHub 登录时，旧同步码存档不再可达。登录后自动调用 `/api/auth/bind` 迁移（后端保证不覆盖更新的档）。
+- **同步码校验过松**：安卓端只判长度 ≥6，含空格/符号的码被服务端拒绝却让 UI 以为已登录。改为与后端一致的 6-64 位字母数字/`_`/`-`。
+
+### 一般修复
+- 自动同步加 generation 机制防慢请求覆盖新状态；网络失败自动重试 1 次（409 不重试）。
+- 同步码输入防抖 600ms，避免每按一键就请求班级列表/触发绑定迁移。
+- `BackupPlatform` 新增 `android`（core + Swift 镜像同步），android 存档不再被降级为 web 并记误导日志。
+- 安卓退出 GitHub 登录时清除 `KEY_LAST_REMOTE`，避免拿 GitHub 身份的时间戳做同步码乐观锁。
+- `StorageManagerCard`：SW 的 static cache 归入「界面静态缓存」而非「其它」；清理时按 `cache.delete()` 真实结果统计释放量。
+- SW 版本号改为构建期按资源 hash 生成（原硬编码 v1 导致旧缓存永不失效、无限增长）；activate 只清理 `ctsf-` 旧版本缓存，离线时保留全部避免误删。
+- 文档版本号对齐：README 与文档站下载页改为以 GitHub Releases 为准（当前 v3.7.3）。
+
 ## [3.7.3] — 2026-12-02
 
 **修复「普通课程直接出题、看不到教学」的交付问题**。

@@ -49,8 +49,9 @@ function classify(cacheName: string, url: string): CacheItem["kind"] {
   const path = new URL(url, "https://local").pathname;
   if (path.startsWith("/audio/")) return "audio";
   if (path.startsWith("/data/")) return "data";
-  if (cacheName.includes("shell")) return "shell";
-  if (cacheName.includes("static")) return "static";
+  // SW 的 shell/static 两个 cache 都装界面静态资源（HTML / chunk / 图标），
+  // 归到同一类展示，避免用户看到「界面静态缓存」却算在「其它」里
+  if (cacheName.includes("shell") || cacheName.includes("static")) return "shell";
   return "other";
 }
 
@@ -119,7 +120,7 @@ export function StorageManagerCard() {
   const catBytes = (key: CatKey): number => {
     if (!state) return 0;
     if (key === "progress") return state.progressBytes;
-    if (key === "other") return state.items.filter(i => i.kind === "other" || i.kind === "static").reduce((s, i) => s + i.bytes, 0);
+    if (key === "other") return state.items.filter(i => i.kind === "other").reduce((s, i) => s + i.bytes, 0);
     return state.items.filter(i => i.kind === key).reduce((s, i) => s + i.bytes, 0);
   };
 
@@ -129,7 +130,7 @@ export function StorageManagerCard() {
     setBusy(key);
     try {
       const doomed = state.items.filter(i =>
-        key === "other" ? (i.kind === "other" || i.kind === "static") : i.kind === key
+        i.kind === key
       );
       const byCache = new Map<string, string[]>();
       for (const d of doomed) {
@@ -137,13 +138,18 @@ export function StorageManagerCard() {
         arr.push(d.url);
         byCache.set(d.cache, arr);
       }
+      let deletedBytes = 0;
       for (const [name, urls] of byCache) {
         const cache = await caches.open(name);
-        await Promise.all(urls.map(u => cache.delete(u)));
+        const results = await Promise.all(urls.map(u => cache.delete(u)));
+        // cache.delete 返回 false 表示条目已不在（可能已被 SW 清理），不该算进释放量
+        const bytesByUrl = new Map(doomed.filter(d => d.cache === name).map(d => [d.url, d.bytes]));
+        results.forEach((ok, idx) => { if (ok) deletedBytes += bytesByUrl.get(urls[idx]) ?? 0; });
       }
       playSfx("tap");
-      const freed = doomed.reduce((s, i) => s + i.bytes, 0);
-      toast.success(freed > 0 ? `已释放 ${human(freed)}，学习进度未受影响` : "该分类暂无缓存");
+      toast.success(deletedBytes > 0
+        ? `已释放 ${human(deletedBytes)}，学习进度未受影响`
+        : "该分类暂无可清理缓存");
       await refresh();
     } catch {
       toast.error("清理失败，请重试");
