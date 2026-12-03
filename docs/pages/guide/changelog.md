@@ -6,6 +6,18 @@ title: 更新日志
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 的精神，版本号采用语义化版本（[SemVer](https://semver.org/lang/zh-CN/)）。
 
+## [3.7.6] — 2026-12-03
+
+**云存档端到端验证 + 跨端错题修复**。
+
+### 测试
+- 新增 `scripts/test-cloud-roundtrip.mjs`：上传真实 BackupEnvelope v1（含中文、emoji、错题、装扮、xp 历史）→ 下载 → 逐字段比对 → 乐观锁冲突 → 清理。实测全部通过。
+- 验证 OAuth start / callback 错误分支 / deep link 回跳 / 存档鉴权 / 上传下载删除 / 乐观锁均正常。
+
+### 修复
+- **安卓→Web 错题本丢失**：安卓本地错题用 `question.id` 嵌套，Web `validateBackup` 要求顶层 `questionId`，导致安卓上传后 Web 端错题被全部丢弃。导出时补 `questionId`。
+- **装扮 id 跨端不一致**：安卓导出的 `equipped` 默认值 `owl/light/default` 不是 Web 合法 id（`skin_default/theme_default/backdrop_default`），改为与 `DEFAULT_EQUIPPED` 一致。
+
 ## [3.7.5.1] — 2026-12-03
 
 **OAuth 端到端测试修复**：非法 Bearer token 不再泄漏内部异常。

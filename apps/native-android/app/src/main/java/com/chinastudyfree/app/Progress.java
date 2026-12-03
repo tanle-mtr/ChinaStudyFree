@@ -235,13 +235,28 @@ public class Progress {
             for (String k : BACKUP_NUMBER_KEYS) data.put(k, gi(k, 0));
             for (String k : BACKUP_STRING_KEYS) data.put(k, gs(k, ""));
             for (String k : BACKUP_OBJECT_KEYS) data.put(k, gj(k));
-            data.put("mistakesBank", ga("mistakesBank"));
-            // Web 默认装备键（避免老档缺字段被校验丢弃）
+
+            // 错题本归一化：安卓本地用 question.id 嵌套，Web validateBackup 要求
+            // 顶层 questionId，否则整条丢弃。导出时补上，保证跨端不丢错题。
+            JSONArray srcMistakes = ga("mistakesBank");
+            JSONArray outMistakes = new JSONArray();
+            for (int i = 0; i < srcMistakes.length(); i++) {
+                JSONObject e = srcMistakes.optJSONObject(i);
+                if (e == null) continue;
+                if (!e.has("questionId")) {
+                    JSONObject q = e.optJSONObject("question");
+                    if (q != null && q.has("id")) e.put("questionId", q.optInt("id", -1));
+                }
+                outMistakes.put(e);
+            }
+            data.put("mistakesBank", outMistakes);
+
+            // Web 默认装备 id（与 packages/core/src/cosmetics.ts DEFAULT_EQUIPPED 一致）
             JSONObject eq = data.optJSONObject("equipped");
             if (eq == null) { eq = new JSONObject(); data.put("equipped", eq); }
-            if (!eq.has("mascotSkin")) eq.put("mascotSkin", "owl");
-            if (!eq.has("uiTheme")) eq.put("uiTheme", "light");
-            if (!eq.has("lessonBackdrop")) eq.put("lessonBackdrop", "default");
+            if (!eq.has("mascotSkin")) eq.put("mascotSkin", "skin_default");
+            if (!eq.has("uiTheme")) eq.put("uiTheme", "theme_default");
+            if (!eq.has("lessonBackdrop")) eq.put("lessonBackdrop", "backdrop_default");
 
             JSONObject env = new JSONObject();
             env.put("schema", "cstf-backup");
