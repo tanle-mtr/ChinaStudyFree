@@ -40,6 +40,7 @@ export function CloudSyncCard() {
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [joinCode, setJoinCode] = useState("");
   const [report, setReport] = useState<ClassReport | null>(null);
+  const [showCode, setShowCode] = useState(false);
 
   useEffect(() => {
     setCode(getSyncCode());
@@ -201,12 +202,12 @@ export function CloudSyncCard() {
         登录 GitHub 后换设备进度自动回来；老师建班可看整体进度。不用也完全不影响离线学习
       </div>
 
-      {/* 身份区 */}
-      <div className="rounded-2xl bg-bg-soft border-2 border-bg-softer px-3.5 py-2.5 mb-3">
+      {/* 身份区 —— 授权登录是主路径，一键完成，不用手输任何 token */}
+      <div className="rounded-2xl bg-bg-soft border-2 border-bg-softer px-3.5 py-3 mb-3">
         <div className="flex items-center gap-2 flex-wrap">
           <User className="w-4 h-4 text-ink-light shrink-0" />
           <span className="text-xs font-extrabold text-ink">当前身份：{identityLabel}</span>
-          {auth?.loggedIn ? (
+          {auth?.loggedIn && (
             <button
               type="button"
               onClick={() => void doLogout()}
@@ -214,22 +215,29 @@ export function CloudSyncCard() {
             >
               退出登录
             </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => void doLogin()}
-              className="ml-auto h-8 px-3 rounded-xl text-[11px] font-extrabold border-2 bg-white text-ink border-bg-softer hover:border-primary/40 transition-colors disabled:opacity-50"
-              style={{ boxShadow: "0 2px 0 0 var(--shadow-card-color)" }}
-            >
-              用 GitHub 登录
-            </button>
           )}
         </div>
-        {auth && !auth.loggedIn && !auth.githubConfigured && (
-          <div className="text-[10px] text-ink-softer mt-1.5 leading-relaxed">
-            后端 GitHub OAuth 未配置，可先用下方同步码；配置方法见 README 第 8.0 节
-          </div>
+        {!auth?.loggedIn && (
+          <>
+            <button
+              type="button"
+              disabled={!!busy || !auth?.githubConfigured}
+              onClick={() => void doLogin()}
+              className="mt-2.5 w-full h-11 inline-flex items-center justify-center gap-2 rounded-2xl text-sm font-extrabold border-2 border-primary bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ boxShadow: "0 3px 0 0 #58A700" }}
+            >
+              <User className="w-4 h-4" />
+              一键用 GitHub 授权登录
+            </button>
+            <div className="text-[10px] text-ink-softer mt-1.5 leading-relaxed text-center">
+              授权后换设备自动同步进度，无需记任何码
+            </div>
+            {auth && !auth.githubConfigured && (
+              <div className="text-[10px] text-ink-softer mt-1 leading-relaxed">
+                后端 GitHub OAuth 未配置，可展开下方「同步码」备用；配置方法见 README 第 8.0 节
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -277,28 +285,36 @@ export function CloudSyncCard() {
         </div>
       )}
 
-      {/* 同步码（匿名兼容 / 未配置 OAuth 时可用） */}
-      <label className="block text-[11px] font-extrabold text-ink-light mb-1.5" htmlFor="sync-code">
-        同步码（无 GitHub 账号时使用；服务端只存哈希）
-      </label>
-      <div className="flex gap-2 mb-3">
-        <input
-          id="sync-code"
-          value={code}
-          onChange={e => saveCode(e.target.value)}
-          placeholder="至少 6 位字母数字"
-          className="flex-1 min-w-0 h-10 px-3 rounded-2xl border-2 border-bg-softer bg-bg-soft/40 text-sm text-ink outline-none focus:border-primary transition-colors"
-        />
-        <button
-          type="button"
-          disabled={!!busy}
-          onClick={() => saveCode(randomSyncCode())}
-          className="h-10 px-3 rounded-2xl text-xs font-extrabold border-2 border-bg-softer bg-white text-ink-light hover:border-primary/40 transition-colors disabled:opacity-50"
-          style={{ boxShadow: "0 2px 0 0 var(--shadow-card-color)" }}
-        >
-          随机生成
-        </button>
-      </div>
+      {/* 同步码：备用方案，默认折叠，避免误以为必须手输 token */}
+      <button
+        type="button"
+        onClick={() => setShowCode(v => !v)}
+        className="w-full flex items-center justify-between text-[11px] font-extrabold text-ink-light mb-2 hover:text-primary transition-colors"
+        aria-expanded={showCode}
+      >
+        <span>{showCode ? "▾" : "▸"} 同步码（无 GitHub 账号时的备用方式，服务端只存哈希）</span>
+        {code.length >= 6 && <span className="text-primary">已设置</span>}
+      </button>
+      {showCode && (
+        <div className="flex gap-2 mb-3">
+          <input
+            id="sync-code"
+            value={code}
+            onChange={e => saveCode(e.target.value)}
+            placeholder="6-64 位字母数字或 _ -"
+            className="flex-1 min-w-0 h-10 px-3 rounded-2xl border-2 border-bg-softer bg-bg-soft/40 text-sm text-ink outline-none focus:border-primary transition-colors"
+          />
+          <button
+            type="button"
+            disabled={!!busy}
+            onClick={() => saveCode(randomSyncCode())}
+            className="h-10 px-3 rounded-2xl text-xs font-extrabold border-2 border-bg-softer bg-white text-ink-light hover:border-primary/40 transition-colors disabled:opacity-50"
+            style={{ boxShadow: "0 2px 0 0 var(--shadow-card-color)" }}
+          >
+            随机生成
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2 mb-3">
         <button

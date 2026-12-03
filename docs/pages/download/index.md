@@ -4,7 +4,7 @@ title: 下载安装包
 
 ## 最新发布
 
-当前最新版本以 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 为准（安卓原生端已迭代到 **v3.7.4**，桌面端版本见对应 Release 标签）。所有安装包均附 SHA256 校验和。应用内「检查更新」会自动比对最新版。
+当前最新版本以 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 为准（安卓原生端已迭代到 **v3.7.5**，桌面端版本见对应 Release 标签）。所有安装包均附 SHA256 校验和。应用内「检查更新」会自动比对最新版。
 
 ::: tip
 GitHub 会去除资产文件名中的非 ASCII 字符，因此下载文件使用英文名，产品名称仍为「聪聪学堂」。

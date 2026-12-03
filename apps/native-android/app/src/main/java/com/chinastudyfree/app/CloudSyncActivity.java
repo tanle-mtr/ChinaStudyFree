@@ -29,6 +29,8 @@ public class CloudSyncActivity extends BaseActivity {
     private SharedPreferences sp;
     private TextView status;
     private boolean busy = false;
+    /** 同步码是备用方案，默认折叠，避免用户误以为必须手输 token */
+    private boolean showCodeSection = false;
 
     @Override
     protected boolean useBack() { return true; }
@@ -47,75 +49,80 @@ public class CloudSyncActivity extends BaseActivity {
         String code = CloudSync.getCode(this);
         boolean gh = CloudSync.isGithubLoggedIn(this);
 
-        c.addView(Ui.tv(this, "登录 GitHub 后与其它端共用同一份云端存档；也可用同步码匿名同步。",
+        c.addView(Ui.tv(this, "授权登录后换设备进度自动回来，无需记任何码；离线学习完全不受影响。",
                 14, R.color.inkLight, false));
         c.addView(Ui.gap(this, 12));
 
-        // GitHub 登录卡（与其它端同一身份体系）
-        LinearLayout ghCard = Ui.rowCard(this, R.color.card, 14);
-        TextView ghLabel = Ui.tv(this, "🐙 GitHub 登录", 14, R.color.ink, true);
-        ghLabel.setLayoutParams(Ui.lpWeight(1f));
-        ghCard.addView(ghLabel);
-        TextView ghValue = Ui.tv(this,
-                gh ? (CloudSync.getLogin(this).isEmpty() ? "已登录" : CloudSync.getLogin(this)) : "未登录",
-                13, gh ? R.color.primary : R.color.inkLight, true);
-        ghCard.addView(ghValue);
-        c.addView(ghCard);
-        c.addView(Ui.gap(this, 8));
-
-        LinearLayout ghBtns = new LinearLayout(this);
-        ghBtns.setOrientation(LinearLayout.HORIZONTAL);
-        TextView ghLogin = Ui.button(this, gh ? "重新授权" : "用 GitHub 登录",
-                R.color.secondary, R.color.secondaryDark, R.color.card, 14);
-        ghLogin.setLayoutParams(Ui.lpWeight(1f));
-        ghLogin.setOnClickListener(v -> startGithub());
-        ghBtns.addView(ghLogin);
+        // GitHub 授权登录 —— 主路径，一键完成
         if (gh) {
-            ghBtns.addView(Ui.hgap(this, 8));
+            LinearLayout ghCard = Ui.rowCard(this, R.color.card, 14);
+            TextView ghLabel = Ui.tv(this, "🐙 GitHub 已登录", 14, R.color.ink, true);
+            ghLabel.setLayoutParams(Ui.lpWeight(1f));
+            ghCard.addView(ghLabel);
+            TextView ghValue = Ui.tv(this,
+                    CloudSync.getLogin(this).isEmpty() ? "已授权" : CloudSync.getLogin(this),
+                    13, R.color.primary, true);
+            ghCard.addView(ghValue);
+            c.addView(ghCard);
+            c.addView(Ui.gap(this, 8));
             TextView ghOut = Ui.button(this, "退出登录",
                     R.color.cardinal, R.color.dangerDark, R.color.card, 14);
-            ghOut.setLayoutParams(Ui.lpWeight(1f));
             ghOut.setOnClickListener(v -> {
                 CloudSync.logoutGithub(this);
                 Ui.toast(this, "已退出 GitHub 登录（本机进度未变）");
                 rebuild();
             });
-            ghBtns.addView(ghOut);
+            c.addView(ghOut);
+        } else {
+            TextView ghLogin = Ui.button(this, "🐙 一键授权登录（推荐）",
+                    R.color.primary, R.color.primaryDark, R.color.card, 16);
+            ghLogin.setOnClickListener(v -> startGithub());
+            c.addView(ghLogin);
+            c.addView(Ui.gap(this, 6));
+            c.addView(Ui.tv(this, "用 GitHub 账号同步，换设备不用输任何码",
+                    12, R.color.inkLight, false));
         }
-        c.addView(ghBtns);
         c.addView(Ui.gap(this, 14));
-        c.addView(Ui.section(this, "同步码登录（可选）"));
 
-        // 同步码身份卡
-        LinearLayout idCard = Ui.rowCard(this, R.color.card, 14);
-        TextView idLabel = Ui.tv(this, "当前同步码", 14, R.color.inkLight, false);
-        idLabel.setLayoutParams(Ui.lpWeight(1f));
-        idCard.addView(idLabel);
-        TextView idValue = Ui.tv(this,
-                code.isEmpty() ? "未设置" : code.substring(0, Math.min(8, code.length())) + "…",
-                14, code.isEmpty() ? R.color.inkLight : R.color.primary, true);
-        idCard.addView(idValue);
-        c.addView(idCard);
-        c.addView(Ui.gap(this, 8));
+        // 同步码：备用方案，默认折叠
+        TextView toggle = Ui.tv(this,
+                (showCodeSection ? "▾" : "▸") + " 同步码（无 GitHub 账号时再用）"
+                        + (code.length() >= 6 ? " · 已设置" : ""),
+                13, R.color.inkLight, true);
+        toggle.setOnClickListener(v -> { showCodeSection = !showCodeSection; rebuild(); });
+        c.addView(toggle);
+        if (showCodeSection) {
+            c.addView(Ui.gap(this, 8));
+            LinearLayout idCard = Ui.rowCard(this, R.color.card, 14);
+            TextView idLabel = Ui.tv(this, "当前同步码", 14, R.color.inkLight, false);
+            idLabel.setLayoutParams(Ui.lpWeight(1f));
+            idCard.addView(idLabel);
+            TextView idValue = Ui.tv(this,
+                    code.isEmpty() ? "未设置" : code.substring(0, Math.min(8, code.length())) + "…",
+                    14, code.isEmpty() ? R.color.inkLight : R.color.primary, true);
+            idCard.addView(idValue);
+            c.addView(idCard);
+            c.addView(Ui.gap(this, 8));
 
-        LinearLayout idBtns = new LinearLayout(this);
-        idBtns.setOrientation(LinearLayout.HORIZONTAL);
-        TextView setBtn = Ui.button(this, "设置同步码", R.color.primary, R.color.primaryDark, R.color.card, 14);
-        setBtn.setLayoutParams(Ui.lpWeight(1f));
-        setBtn.setOnClickListener(v -> askCode());
-        idBtns.addView(setBtn);
-        idBtns.addView(Ui.hgap(this, 8));
-        TextView randBtn = Ui.button(this, "随机生成", R.color.secondary, R.color.secondaryDark, R.color.card, 14);
-        randBtn.setLayoutParams(Ui.lpWeight(1f));
-        randBtn.setOnClickListener(v -> {
-            String generated = CloudSync.randomCode();
-            CloudSync.setCode(this, generated);
-            Ui.toast(this, "已生成同步码，请牢记（也可复制给其它设备）");
-            showCode(generated);
-            rebuild();
-        });
-        idBtns.addView(randBtn);
-        c.addView(idBtns);
+            LinearLayout idBtns = new LinearLayout(this);
+            idBtns.setOrientation(LinearLayout.HORIZONTAL);
+            TextView setBtn = Ui.button(this, "设置同步码", R.color.primary, R.color.primaryDark, R.color.card, 14);
+            setBtn.setLayoutParams(Ui.lpWeight(1f));
+            setBtn.setOnClickListener(v -> askCode());
+            idBtns.addView(setBtn);
+            idBtns.addView(Ui.hgap(this, 8));
+            TextView randBtn = Ui.button(this, "随机生成", R.color.secondary, R.color.secondaryDark, R.color.card, 14);
+            randBtn.setLayoutParams(Ui.lpWeight(1f));
+            randBtn.setOnClickListener(v -> {
+                String generated = CloudSync.randomCode();
+                CloudSync.setCode(this, generated);
+                Ui.toast(this, "已生成同步码，请牢记（也可复制给其它设备）");
+                showCode(generated);
+                rebuild();
+            });
+            idBtns.addView(randBtn);
+            c.addView(idBtns);
+        }
 
         c.addView(Ui.gap(this, 14));
         c.addView(Ui.section(this, "同步"));
@@ -233,7 +240,7 @@ public class CloudSyncActivity extends BaseActivity {
     }
 
     private void doUpload(final boolean silent) {
-        if (!CloudSync.hasIdentity(this)) { if (!silent) Ui.toast(this, "请先设置同步码"); return; }
+        if (!CloudSync.hasIdentity(this)) { if (!silent) Ui.toast(this, "请先一键授权登录，或展开下方同步码"); return; }
         if (busy) return;
         busy = true;
         if (!silent) setStatus("正在上传…");
