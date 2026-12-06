@@ -351,7 +351,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: 下载全部构建产物
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         continue-on-error: true # 某个可选 job 失败时该 artifact 不存在，不影响其余资产
         with:
           path: staging
