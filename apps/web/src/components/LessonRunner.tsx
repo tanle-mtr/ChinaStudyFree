@@ -349,6 +349,14 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
   const startTimeRef = useRef<number>(Date.now());
   const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const comboTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 短动画定时器统一登记，卸载时全清（否则离开课程后仍会播音效/改已卸载组件状态） */
+  const trackedTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const mountedRef = useRef(true);
+  const track = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => { if (mountedRef.current) fn(); }, ms);
+    trackedTimersRef.current.push(id);
+    return id;
+  };
 
   // 会话恢复：挂载时若存在同课程的持久化进度，恢复队列/连击/XP（web-lesson-12）
   useEffect(() => {
@@ -568,9 +576,13 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
 
   // 卸载时清计时器
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
       if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
+      trackedTimersRef.current.forEach(clearTimeout);
+      trackedTimersRef.current = [];
     };
   }, []);
 
@@ -614,11 +626,11 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
     playSfx("wrong");
 
     // ★ T+35ms ★ Mascot 反应（错峰）
-    setTimeout(() => triggerReact(nextReaction), 35);
+    track(() => triggerReact(nextReaction), 35);
 
     // ★ T+50ms ★ 题区抖动
     if (!prefersReduced) {
-      setTimeout(() => {
+      track(() => {
         shakeControls.start({
           x: [0, -8, 8, -5, 5, 0],
           transition: { duration: 0.45 },
@@ -627,13 +639,13 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
     }
 
     // ★ T+50ms ★ 气泡按 mood
-    setTimeout(
+    track(
       () => showBubble(pickBubble(nextMood), moodToTone(nextMood), 1800),
       50,
     );
 
     // ★ T+120ms ★ 心碎音效（错峰避免和 wrong 重叠）
-    setTimeout(() => playSfx("heartLoss"), 120);
+    track(() => playSfx("heartLoss"), 120);
 
     loseHeart();
   }
@@ -708,12 +720,12 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
     }
 
     // ★ T+35ms ★ Mascot 反应（错峰，让用户先听到声音再看到动作）
-    setTimeout(() => triggerReact(nextReaction), 35);
+    track(() => triggerReact(nextReaction), 35);
 
     // ★ T+200ms ★ 进度条脉冲：combo 越高，幅度越大（递增刺激）
     if (!prefersReduced) {
       const pulseAmp = Math.min(1.6 + newCombo * 0.05, 2.1);
-      setTimeout(() => {
+      track(() => {
         progressControls.start({
           scaleY: [1, pulseAmp, 1],
           transition: { duration: 0.35 },
@@ -722,14 +734,14 @@ export function LessonRunner({ lesson, chestSlot = null }: LessonRunnerProps) {
     }
 
     // ★ T+50ms ★ 气泡：按 mood 选择文案
-    setTimeout(
+    track(
       () => showBubble(pickBubble(nextMood), moodToTone(nextMood), 1400),
       50,
     );
 
     // ★ T+320ms ★ Combo 里程碑
     if (newCombo === 3 || newCombo === 5 || newCombo === 10) {
-      setTimeout(() => {
+      track(() => {
         playSfx("combo");
         showComboOverlay(newCombo);
       }, 320);

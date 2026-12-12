@@ -94,7 +94,12 @@ public class LessonActivity extends Activity {
                 total = questions.length();
                 Progress.get(this).setActiveBookId(bookId);
                 Progress.get(this).setActiveLesson(lessonId, lessonTitle);
-                if (total == 0) { finishLesson(); return; }
+                if (total == 0) {
+                    // 空题目课程不能结算：否则白拿 3 宝石、算一节完成并推进连胜。
+                    Ui.error(this, "本课暂无题目，请返回选择其它课程");
+                    finish();
+                    return;
+                }
                 // 先教学、后答题：有课前讲解时先走 Intro 卡片，翻完再进入第一题
                 showKnowledgeIntro();
             });

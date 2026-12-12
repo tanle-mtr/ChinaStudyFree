@@ -121,7 +121,9 @@ public final class Data {
                 if (L != null) out.add(L);
             }
         }
-        if (FLAT_CACHE.size() > 8) FLAT_CACHE.clear();
+        // 淘汰统一交给 FLAT_CACHE 的 removeEldestEntry（LRU 12 本）。
+        // 之前的 size()>8 全清会让 LRU 形同虚设：缓存到第 9 本就全丢，
+        // 反复浏览教材时每次都重新解析整本 JSON。
         FLAT_CACHE.put(bookId, out);
         return out;
     }

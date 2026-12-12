@@ -72,6 +72,11 @@ public class Progress {
     public static final int[] STREAK_MILESTONE_GEMS = {30,80,150,300,500,800};
     public static final int[] DAILY_REWARD_TABLE = {5,5,8,12,15,20,25,30};
 
+    private static boolean isLeagueTier(String t) {
+        for (String s : LEAGUE_TIERS) if (s.equals(t)) return true;
+        return false;
+    }
+
     public static final String[] LEAGUE_TIERS = {"bronze","silver","gold","sapphire","ruby","diamond"};
     public static final String[] LEAGUE_TIER_NAMES = {"青铜联赛","白银联赛","黄金联赛","蓝宝石联赛","红宝石联赛","钻石联赛"};
     public static final int[][] TIER_RANGES = {
@@ -174,7 +179,10 @@ public class Progress {
         safePut("pendingLeagueResult", JSONObject.NULL);
     }
 
-    private void safePut(String k, Object v) { try { m.put(k, v); } catch (JSONException ignore) {} }
+    // 云同步在后台线程调用 exportEnvelope 读 m，主线程 mutator 也在改 m。
+    // 统一加实例锁，避免 org.json 内部 LinkedHashMap 并发 put 导致
+    // ConcurrentModificationException 或读到半更新状态（曾致云端落后一节课）。
+    private synchronized void safePut(String k, Object v) { try { m.put(k, v); } catch (JSONException ignore) {} }
 
     public synchronized void save() { sp.edit().putString(KEY, m.toString()).apply(); }
 
@@ -204,12 +212,12 @@ public class Progress {
         save(); // 直接写，不能走 saveMerged()（否则又排一个 300ms 延迟）
     }
 
-    private int gi(String k, int def) { return m.optInt(k, def); }
-    private long gl(String k, long def) { return m.optLong(k, def); }
-    private String gs(String k, String def) { return m.optString(k, def); }
-    private boolean gb(String k, boolean def) { return m.optBoolean(k, def); }
-    private JSONObject gj(String k) { JSONObject o = m.optJSONObject(k); return o == null ? new JSONObject() : o; }
-    private JSONArray ga(String k) { JSONArray a = m.optJSONArray(k); return a == null ? new JSONArray() : a; }
+    private synchronized int gi(String k, int def) { return m.optInt(k, def); }
+    private synchronized long gl(String k, long def) { return m.optLong(k, def); }
+    private synchronized String gs(String k, String def) { return m.optString(k, def); }
+    private synchronized boolean gb(String k, boolean def) { return m.optBoolean(k, def); }
+    private synchronized JSONObject gj(String k) { JSONObject o = m.optJSONObject(k); return o == null ? new JSONObject() : o; }
+    private synchronized JSONArray ga(String k) { JSONArray a = m.optJSONArray(k); return a == null ? new JSONArray() : a; }
 
     // ===== 云端存档信封（BackupEnvelope v1，与 Web/iOS 互通）=====
     // 只上传学习成果白名单字段，绝不上传 aiKey / 本地设置 / 会话态。
@@ -217,11 +225,13 @@ public class Progress {
             "xp", "streak", "streakFreezes", "gems", "lifetimeGems", "hearts", "dailyGoal"
     };
     private static final String[] BACKUP_STRING_KEYS = {
-            "lastActiveDate", "lastDailyRewardDate", "joinedDate"
+            "lastActiveDate", "lastDailyRewardDate", "joinedDate",
+            "leagueTier", "leagueWeekKey"
     };
     private static final String[] BACKUP_OBJECT_KEYS = {
-            "completedLessons", "completedReadings", "claimedChests",
-            "claimedStreakRewards", "claimedQuests", "unlockedAchievements",
+            "completedLessons", "completedReadings", "perfectedLessons",
+            "claimedChests", "claimedStreakRewards", "claimedQuests",
+            "unlockedAchievements", "claimedAchievements",
             "ownedCosmetics", "equipped", "xpHistory"
     };
 
@@ -288,7 +298,10 @@ public class Progress {
             if (data.has(k)) { safePut(k, data.optInt(k, 0)); n++; }
         }
         for (String k : BACKUP_STRING_KEYS) {
-            if (data.has(k)) { safePut(k, data.optString(k, "")); n++; }
+            if (!data.has(k)) continue;
+            String v = data.optString(k, "");
+            if ("leagueTier".equals(k) && !isLeagueTier(v)) v = "bronze";
+            safePut(k, v); n++;
         }
         for (String k : BACKUP_OBJECT_KEYS) {
             if (data.has(k)) { safePut(k, data.opt(k)); n++; }
@@ -299,6 +312,7 @@ public class Progress {
             safePut("nextHeartAt", 0L);
             safePut("todayXp", 0);
             safePut("lastXpDate", "");
+            migrateQuestKeys();
             save();
         }
         return n;
@@ -321,11 +335,18 @@ public class Progress {
     }
     private static Date addDays(int n) { Calendar c = Calendar.getInstance(); c.add(Calendar.DAY_OF_MONTH, n); return c.getTime(); }
 
-    private static String nowIso() {
-        return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).format(new Date());
+    private static final java.text.SimpleDateFormat ISO_UTC =
+            new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
+    static { ISO_UTC.setTimeZone(java.util.TimeZone.getTimeZone("UTC")); }
+
+    private static synchronized String nowIso() {
+        // SimpleDateFormat 非线程安全，且 'Z' 是字面量——必须显式设 UTC，
+        // 否则东八区会把 10:00 本地时间写成 10:00Z（差 8 小时），跨端时间线错乱。
+        return ISO_UTC.format(new Date());
     }
 
     public void ensureDateRoll() {
+        migrateQuestKeys();
         String today = todayStr();
         if (!gs("dailyQuestDate","").equals(today)) {
             safePut("dailyQuestDate", today);
@@ -334,6 +355,33 @@ public class Progress {
         refreshHearts();
         settleLeagueIfNeeded();
         saveMerged();
+    }
+
+    /**
+     * 一次性把旧格式 claimedQuests key（如 "2026-12-03:0-30"）迁移为
+     * Web/core 格式（"2026-12-03:earnXP-30"），避免跨端重复领奖。
+     */
+    private void migrateQuestKeys() {
+        if (gb("questKeysMigrated", false)) return;
+        JSONObject cq = gj("claimedQuests");
+        JSONObject migrated = new JSONObject();
+        java.util.Iterator<String> keys = cq.keys();
+        while (keys.hasNext()) {
+            String k = keys.next();
+            String nk = k;
+            int colon = k.lastIndexOf(':');
+            if (colon > 0) {
+                String date = k.substring(0, colon);
+                String id = k.substring(colon + 1);
+                if (id.matches("[0-3]-\\d+")) {
+                    String[] parts = id.split("-");
+                    nk = date + ":" + questKindName(Integer.parseInt(parts[0])) + "-" + parts[1];
+                }
+            }
+            try { migrated.put(nk, cq.opt(k)); } catch (JSONException ignore) {}
+        }
+        safePut("claimedQuests", migrated);
+        safePut("questKeysMigrated", true);
     }
 
     // ===== 红心 =====
@@ -593,6 +641,16 @@ public class Progress {
             default: return "读完 " + target + " 篇课文或故事";
         }
     }
+    /** 与 packages/core/src/quests.ts 的 QuestKind 字符串一致 */
+    private static String questKindName(int kind) {
+        switch (kind) {
+            case KIND_EARN_XP: return "earnXP";
+            case KIND_FINISH:  return "finishLessons";
+            case KIND_REVIEW:  return "reviewMistakes";
+            default:           return "readTexts";
+        }
+    }
+
     public List<Quest> todayQuests() { return dailyQuests(todayStr()); }
     private static int qIdx(BigInteger hash, int count, long salt, BigInteger U64) {
         if (count <= 0) return 0;
@@ -615,7 +673,9 @@ public class Progress {
         Quest q0 = qPick(pool, hash, 0, 0x01L, U64);
         Quest q1 = qPick(pool, hash, firstKind, 0x33L, U64);
         Quest q2 = qPick(pool, hash, secondKind, 0x44L, U64);
-        for (Quest q : new Quest[]{q0,q1,q2}) q.id = q.kind+"-"+q.target;
+        // 任务 id 必须与 Web/core 一致（earnXP-30 / finishLessons-1 ...），
+        // 否则 claimedQuests 的 key 空间不同，跨端同步后可重复领奖刷宝石。
+        for (Quest q : new Quest[]{q0,q1,q2}) q.id = questKindName(q.kind)+"-"+q.target;
         for (Quest q : new Quest[]{q0,q1,q2}) q.title = questTitle(q.kind, q.target);
         List<Quest> res = new ArrayList<>(); res.add(q0); res.add(q1); res.add(q2);
         return res;
@@ -797,9 +857,9 @@ public class Progress {
             pr.put("promoted", promoted); pr.put("demoted", demoted); pr.put("gems", gems); } catch (JSONException ignore) {}
         safePut("pendingLeagueResult", pr);
     }
-    public JSONObject getPendingLeagueResult() { Object o = m.opt("pendingLeagueResult"); return (o instanceof JSONObject && o != JSONObject.NULL) ? (JSONObject) o : null; }
+    public synchronized JSONObject getPendingLeagueResult() { Object o = m.opt("pendingLeagueResult"); return (o instanceof JSONObject && o != JSONObject.NULL) ? (JSONObject) o : null; }
     public void clearPendingLeagueResult() { safePut("pendingLeagueResult", JSONObject.NULL); saveMerged(); }
-    public JSONObject getPendingStreakMilestone() { Object o = m.opt("pendingStreakMilestone"); return (o instanceof JSONObject && o != JSONObject.NULL) ? (JSONObject) o : null; }
+    public synchronized JSONObject getPendingStreakMilestone() { Object o = m.opt("pendingStreakMilestone"); return (o instanceof JSONObject && o != JSONObject.NULL) ? (JSONObject) o : null; }
     public void clearPendingStreakMilestone() { safePut("pendingStreakMilestone", JSONObject.NULL); saveMerged(); }
 
     // ===== 选择与偏好 =====

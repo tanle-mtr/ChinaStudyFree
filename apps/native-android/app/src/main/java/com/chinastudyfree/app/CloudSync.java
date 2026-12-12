@@ -218,9 +218,6 @@ public final class CloudSync {
                     main.post(() -> cb.onSuccess(new JSONObject())); // 进度没变，合并掉本次触发
                     return;
                 }
-                lastAutoUploadAt = now;
-                lastAutoUploadBody = fingerprint;
-
                 long expected = sp(c).getLong(KEY_LAST_REMOTE, 0);
                 if (expected == 0) {
                     try {
@@ -237,6 +234,11 @@ public final class CloudSync {
                 if (at > 0) {
                     sp(c).edit().putLong(KEY_LAST_UPLOAD, at).putLong(KEY_LAST_REMOTE, at).apply();
                 }
+                // 只在上传真正成功后才记指纹。之前在 POST 前就记，
+                // 网络失败/409 后 5 秒内同进度会被误判「没变化」直接 onSuccess，
+                // 用户以为同步成功但云端什么都没收到。
+                lastAutoUploadAt = System.currentTimeMillis();
+                lastAutoUploadBody = fingerprint;
                 main.post(() -> cb.onSuccess(res));
             } catch (Exception e) {
                 Log.w(TAG, "autoUpload failed", e);

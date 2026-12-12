@@ -107,6 +107,10 @@ public class SettingsActivity extends BaseActivity {
             UpdateManager.check(this, new UpdateManager.Callback() {
                 @Override public void onResult(UpdateManager.Info info, boolean hasUpdate, String current) {
                     if (isFinishing() || isDestroyed()) return;
+                    // onResume 会重建整棵 View，旧 card 已 detach。写进去用户看不到，
+                    // 反复检查还会在旧 card 上堆叠按钮。
+                    if (!card.isAttachedToWindow()) return;
+                    while (card.getChildCount() > 4) card.removeViewAt(card.getChildCount() - 1);
                     if (!hasUpdate) {
                         status.setText("已是最新版本 " + current + "（最新 " + info.version + "）");
                         return;
@@ -131,6 +135,8 @@ public class SettingsActivity extends BaseActivity {
                 }
                 @Override public void onError(String message) {
                     if (isFinishing() || isDestroyed()) return;
+                    if (!card.isAttachedToWindow()) return;
+                    while (card.getChildCount() > 4) card.removeViewAt(card.getChildCount() - 1);
                     // 网络失败不影响离线使用，给出手动入口
                     status.setText(message + "\n可联网后重试，或手动打开 Releases 页面");
                     TextView manual = Ui.ghostButton(SettingsActivity.this, "打开 Releases 页面", R.color.wolf);

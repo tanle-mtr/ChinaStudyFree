@@ -51,7 +51,9 @@ public final class StorageManager {
         File cache = c.getCacheDir();
 
         long audio = dirSize(new File(files, "offline-audio"));
-        long tmp = dirSize(new File(files, "offline")) + dirSize(cache);
+        // cache 下还有 ai/ 与 logs/，它们各自单独统计。这里必须排除，
+        // 否则「下载临时文件」会把 AI 缓存和日志重复算一遍。
+        long tmp = dirSize(new File(files, "offline")) + dirSizeExcept(cache, "ai", "logs");
         long ai = dirSize(new File(cache, "ai")) + dirSize(new File(files, "ai-cache"));
         long logs = dirSize(new File(cache, "logs")) + dirSize(new File(files, "logs"));
         long progress = prefsSize(c);
@@ -98,12 +100,11 @@ public final class StorageManager {
             Progress.get(c).setOfflineTtsReady(false);
         } else if (K_DOWNLOAD_TMP.equals(key)) {
             File a = new File(files, "offline");
-            File b = cache;
-            before = dirSize(a) + dirSize(b);
-            // 只删已下载的包与分片，保留目录本身
+            before = dirSize(a) + dirSizeExcept(cache, "ai", "logs");
+            // 只删已下载的包与分片；cache/ai 与 cache/logs 属于其它分类，不能顺手删掉
             deleteChildren(a);
-            deleteChildren(b);
-            after = dirSize(a) + dirSize(b);
+            deleteChildrenExcept(cache, "ai", "logs");
+            after = dirSize(a) + dirSizeExcept(cache, "ai", "logs");
         } else if (K_AI_CACHE.equals(key)) {
             File a = new File(cache, "ai");
             File b = new File(files, "ai-cache");
@@ -150,6 +151,33 @@ public final class StorageManager {
         long sum = 0;
         for (File f : fs) sum += dirSize(f);
         return sum;
+    }
+
+    /** 统计目录大小，跳过指定名字的子目录（用于分类互斥） */
+    private static long dirSizeExcept(File d, String... excluded) {
+        if (d == null || !d.exists()) return 0;
+        if (d.isFile()) return d.length();
+        File[] fs = d.listFiles();
+        if (fs == null) return 0;
+        long sum = 0;
+        for (File f : fs) {
+            boolean skip = false;
+            for (String e : excluded) if (e.equals(f.getName())) { skip = true; break; }
+            if (!skip) sum += dirSize(f);
+        }
+        return sum;
+    }
+
+    /** 删除目录内容，保留指定名字的子目录 */
+    private static void deleteChildrenExcept(File d, String... excluded) {
+        if (d == null || !d.exists()) return;
+        File[] fs = d.listFiles();
+        if (fs == null) return;
+        for (File f : fs) {
+            boolean skip = false;
+            for (String e : excluded) if (e.equals(f.getName())) { skip = true; break; }
+            if (!skip) deleteTree(f);
+        }
     }
 
     /** 删除目录及其全部内容 */

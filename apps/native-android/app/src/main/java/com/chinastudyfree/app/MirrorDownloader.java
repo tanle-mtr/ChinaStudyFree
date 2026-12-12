@@ -283,7 +283,9 @@ public final class MirrorDownloader {
                                 c.setInstanceFollowRedirects(true);
                                 c.setRequestProperty("Range", "bytes=" + start + "-" + end);
                                 int code = c.getResponseCode();
-                                if (code != 206 && code != 200) { failed.incrementAndGet(); c.disconnect(); return; }
+                                // Range 请求只接受 206。服务器返回 200 说明它忽略了 Range，
+                                // 会把整份文件写进每个分块的 offset，最终文件必然损坏。
+                                if (code != 206) { failed.incrementAndGet(); c.disconnect(); return; }
                                 try (java.io.InputStream in = c.getInputStream();
                                      RandomAccessFile f = new RandomAccessFile(dest, "rw")) {
                                     f.seek(start);
@@ -305,7 +307,9 @@ public final class MirrorDownloader {
                     pool.shutdown();
                     pool.awaitTermination(30, TimeUnit.MINUTES);
                     if (failed.get() > 0) {
-                        main.post(() -> cb.onError("并行下载失败 " + failed.get() + " 个分块，请重试"));
+                        // 服务器不支持 Range（或分块失败）→ 回退单线程下载。
+                        // 单线程会从头覆盖 dest，不会留下并行写入的残片。
+                        download(mirrorPrefix, originUrl, dest, cb);
                         return;
                     }
                 }

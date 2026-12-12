@@ -150,7 +150,7 @@ npm run dev:server          # http://localhost:8787
 
 ### 各平台安装包产物一览
 
-> **当前版本以 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 为准**（安卓原生端已迭代到 v3.7.6，含先教学后答题、GitHub 登录与云同步）。下方表格中的历史版本号仅作产物形态示例。
+> **当前版本以 [GitHub Releases](https://github.com/tanle-mtr/ChinaStudyFree/releases/latest) 为准**（安卓原生端已迭代到 v3.7.7，含先教学后答题、GitHub 登录与云同步）。下方表格中的历史版本号仅作产物形态示例。
 
 | 平台 | 安装包（版本号见 Releases） | 说明 |
 | --- | --- | --- |
