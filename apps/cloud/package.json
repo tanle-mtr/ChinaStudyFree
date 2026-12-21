@@ -11,7 +11,7 @@
     "db:init": "wrangler d1 execute chinastudyfree-db --remote --file=./schema.sql"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260702.1",
+    "@cloudflare/workers-types": "^5.20261202.1",
     "typescript": "^6.0.3",
     "wrangler": "^4.152.0"
   }
