@@ -1,11 +1,37 @@
 import type { PressTheme } from 'valaxy-theme-press'
 import { defineValaxyConfig } from 'valaxy'
 
+/**
+ * 深色模式直出插件：SSG 预渲染出的 HTML 第一帧就携带 html.dark 与深色背景变量，
+ * 并把默认配色方案偏好从 auto 改为 dark，彻底消除首屏白闪。
+ */
+function darkSsgPlugin() {
+  return {
+    name: 'csf-dark-ssg',
+    transformIndexHtml(html: string) {
+      let out = html
+      if (!/<html[^>]*\bclass=["'][^"']*\bdark\b/.test(out)) {
+        if (/<html[^>]*\bclass=/.test(out)) {
+          out = out.replace(/<html([^>]*?)class=["']([^"']*)["']/, '<html$1class="$2 dark"')
+        }
+        else {
+          out = out.replace('<html', '<html class="dark"')
+        }
+      }
+      out = out.replace("localStorage.getItem('vueuse-color-scheme') || 'auto'", "localStorage.getItem('vueuse-color-scheme') || 'dark'")
+      out = out.replace('--va-c-bg: #fff;', '--va-c-bg: #08090a;')
+      out = out.replace('color-scheme: light dark;', 'color-scheme: dark;')
+      return out
+    },
+  }
+}
+
 export default defineValaxyConfig<PressTheme.Config>({
   // Vite 8 内置 devtools 插件与 @devframes/hub 在本机组合下初始化失败（DTK0014），
   // 文档站不需要它，直接关闭；不影响 Valaxy 自身的 devtools 入口。
   vite: {
     devtools: false,
+    plugins: [darkSsgPlugin() as any],
   },
   siteConfig: {
     title: '聪聪学堂 文档',

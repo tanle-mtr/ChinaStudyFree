@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "valaxy",
-    "build": "valaxy build --ssg",
+    "search:index": "node scripts/build-search-data.mjs",
+    "build": "node scripts/build-search-data.mjs && valaxy build --ssg && node scripts/ensure-dark-html.mjs",
     "serve": "serve dist -l 4173"
   },
   "dependencies": {
