@@ -1,6 +1,6 @@
 # 聪聪学堂 · ChinaStudyFree 多端适配工程
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![平台](https://img.shields.io/badge/平台-Web%20%7C%20%E6%A1%8C%E9%9D%A2%20%7C%20%E5%AE%89%E5%8D%93%20%7C%20iOS%20%7C%20Docker-blue) ![学段](https://img.shields.io/badge/学段-小学%20%7C%20初中%20%7C%20高中%20%7C%20大学-green)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE) ![平台](https://img.shields.io/badge/平台-Web%20%7C%20%E6%A1%8C%E9%9D%A2%20%7C%20%E5%AE%89%E5%8D%93%20%7C%20iOS%20%7C%20Docker-blue) ![学段](https://img.shields.io/badge/学段-小学%20%7C%20初中%20%7C%20高中%20%7C%20大学-green)
 
 把开源公益项目 [ChinaStudyFree](https://github.com/caiyanqi/ChinaStudyFree)（免费、公益的小学 AI 学习平台）改造为 **四端统一** 的版本，并扩展支持 **初中 / 高中 / 大学** 学段。
 
