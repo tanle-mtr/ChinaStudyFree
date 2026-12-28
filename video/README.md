@@ -4,7 +4,8 @@
 
 ## 成片
 
-成品视频规格：1920×1080 / 30fps / 31 秒 / H.264 + AAC 立体声配乐（loudnorm -14 LUFS 标准化）。
+成品视频规格：1920×1080 / 30fps / 精确 31.0 秒 / H.264 + AAC 48kHz 立体声配乐（loudnorm -14 LUFS 标准化）。
+首次云端正式渲染（4 分片并行）仅耗时约 3 分钟；本机全程只做写代码、看关键帧与下载成片。
 
 - GitHub Release（tag `promo-video`）：资产 `ChinaStudyFree-Promo-1080p.mp4`
 - 或 GitHub Actions 运行记录中的 Artifact `promo-video-final`
