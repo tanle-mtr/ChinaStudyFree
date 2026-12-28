@@ -1,0 +1,99 @@
+name: 宣传片正式渲染（Remotion 云端分片）
+
+# 只手动触发：4 个并行分片渲染 1080p 画面（无声），再拼接 + 混音（loudnorm 标准化）+ 上传到 Release。
+on:
+  workflow_dispatch:
+    inputs:
+      upload_release:
+        description: "是否把成片上传到 GitHub Release（tag: promo-video）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - idx: 0
+            start: 0
+            end: 232
+          - idx: 1
+            start: 233
+            end: 464
+          - idx: 2
+            start: 465
+            end: 696
+          - idx: 3
+            start: 697
+            end: 929
+    defaults:
+      run:
+        working-directory: video
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+      - name: 安装渲染所需系统库与字体
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 || true
+      - name: 确保 Chrome Headless Shell 就绪
+        run: npx remotion browser ensure
+      - name: 渲染分片 ${{ matrix.idx }}（帧 ${{ matrix.start }}–${{ matrix.end }}）
+        run: node scripts/render-chunk.mjs ${{ matrix.idx }} ${{ matrix.start }} ${{ matrix.end }} 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.idx }}
+          path: video/out-chunks/part-${{ matrix.idx }}.mp4
+          retention-days: 3
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 下载全部分片
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+      - name: 安装 ffmpeg 并拼接混音
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          ls -lh chunks/
+          printf "file '%s'\n" "$PWD/chunks/part-0.mp4" "$PWD/chunks/part-1.mp4" "$PWD/chunks/part-2.mp4" "$PWD/chunks/part-3.mp4" > list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -i video/public/audio/bgm.mp3 \
+            -map 0:v:0 -map 1:a:0 \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
+            -af "loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.6" \
+            -c:a aac -b:a 192k -t 31 -movflags +faststart \
+            ChinaStudyFree-Promo-1080p.mp4
+          ls -lh ChinaStudyFree-Promo-1080p.mp4
+          ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height -of default=nw=1 ChinaStudyFree-Promo-1080p.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: promo-video-final
+          path: ChinaStudyFree-Promo-1080p.mp4
+          retention-days: 30
+      - name: 上传到 GitHub Release（tag: promo-video）
+        if: ${{ github.event.inputs.upload_release != 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view promo-video --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create promo-video --repo "${{ github.repository }}" --title "项目宣传片（Remotion 1080p）" --notes "由 GitHub Actions 云端分片渲染生成（Remotion 4）。源码见 video/ 目录。"
+          gh release upload promo-video ChinaStudyFree-Promo-1080p.mp4 --repo "${{ github.repository }}" --clobber

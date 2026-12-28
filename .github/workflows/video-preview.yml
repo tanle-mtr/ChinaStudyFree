@@ -1,0 +1,39 @@
+name: 宣传片关键帧预审（Remotion）
+
+# 只手动触发：在 GitHub 云端打包并渲染 8 张代表帧（PNG），本机只下载图片检查，
+# 不在本地跑任何 bundle / 渲染（本机性能差）。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: video
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+      - name: 安装渲染所需系统库与字体
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-cjk libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 || true
+      - name: 确保 Chrome Headless Shell 就绪
+        run: npx remotion browser ensure
+      - name: 渲染 8 张关键帧
+        run: node scripts/render-stills.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-keyframes
+          path: video/out-stills/*.png
+          retention-days: 7
