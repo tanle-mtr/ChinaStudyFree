@@ -42,15 +42,15 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: video/package-lock.json
-      - name: 安装依赖
+      - name: "安装依赖"
         run: npm ci --no-audit --no-fund
-      - name: 安装渲染所需系统库与字体
+      - name: "安装渲染所需系统库与字体"
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 || true
-      - name: 确保 Chrome Headless Shell 就绪
+      - name: "确保 Chrome Headless Shell 就绪"
         run: npx remotion browser ensure
-      - name: 渲染分片 ${{ matrix.idx }}（帧 ${{ matrix.start }}–${{ matrix.end }}）
+      - name: "渲染分片 ${{ matrix.idx }}（帧 ${{ matrix.start }}–${{ matrix.end }}）"
         run: node scripts/render-chunk.mjs ${{ matrix.idx }} ${{ matrix.start }} ${{ matrix.end }} 2
       - uses: actions/upload-artifact@v4
         with:
@@ -64,13 +64,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: 下载全部分片
+      - name: "下载全部分片"
         uses: actions/download-artifact@v4
         with:
           pattern: chunk-*
           path: chunks
           merge-multiple: true
-      - name: 安装 ffmpeg 并拼接混音
+      - name: "安装 ffmpeg 并拼接混音"
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg
@@ -89,7 +89,7 @@ jobs:
           name: promo-video-final
           path: ChinaStudyFree-Promo-1080p.mp4
           retention-days: 30
-      - name: 上传到 GitHub Release（tag: promo-video）
+      - name: "上传到 GitHub Release（tag: promo-video）"
         if: ${{ github.event.inputs.upload_release != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
