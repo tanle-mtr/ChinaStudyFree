@@ -9,7 +9,7 @@ export const SCENE_PLATFORMS_FRAMES = 150; // 5s
 
 const PLATFORMS = [
   { name: "Web 网页", desc: "浏览器即开即学", Icon: IconGlobe, color: C.blue, tag: "PWA" },
-  { name: "桌面端", desc: "Windows / macOS / Linux", Icon: IconMonitor, color: C.purpleLight, tag: "原生体验" },
+  { name: "桌面端", desc: "Win / macOS / Linux", Icon: IconMonitor, color: C.purpleLight, tag: "原生体验" },
   { name: "安卓", desc: "纯原生 · 零 WebView", Icon: IconPhone, color: C.green, tag: "仅 1.7 MB" },
   { name: "iOS", desc: "iPhone / iPad 都能学", Icon: IconTablet, color: C.orange, tag: "移动端" },
 ];

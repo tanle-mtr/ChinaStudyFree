@@ -19,7 +19,7 @@ const CountUp: React.FC<{ to: number; delay: number }> = ({ to, delay }) => {
 
 export const SceneNumbers: React.FC = () => {
   const stats = [
-    { to: 148, unit: "本", label: "同步教材", sub: "语文 · 数学 · 英语 · 理化生 · 政史地", color: C.green },
+    { to: 148, unit: "本", label: "同步教材", sub: "语数英 · 理化生 · 政史地全学科", color: C.green },
     { to: 3412, unit: "节", label: "互动小课", sub: "每课配教学讲解与分步练习", color: C.blue },
     { to: 13450, unit: "道", label: "精选题目", sub: "题型丰富，解析详尽，答错进错题本", color: C.purpleLight },
   ];
@@ -51,12 +51,13 @@ export const SceneNumbers: React.FC = () => {
               >
                 <div
                   style={{
-                    fontSize: 128,
+                    fontSize: 104,
                     fontWeight: 700,
                     color: s.color,
-                    lineHeight: 1.05,
+                    lineHeight: 1.15,
                     fontVariantNumeric: "tabular-nums",
                     letterSpacing: -2,
+                    whiteSpace: "nowrap",
                   }}
                 >
                   <CountUp to={s.to} delay={20 + i * 10} />
